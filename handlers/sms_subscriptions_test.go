@@ -107,7 +107,7 @@ func TestGetSmsSubscriptions(t *testing.T) {
 	t.Log("Testing no slug.")
 	request = httptest.NewRequest(http.MethodPost, "/sms", strings.NewReader("{}"))
 	request.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
-	request.Header.Set(echo.HeaderAuthorization, "Bearer "+variables.knownValues["read"])
+	request.Header.Set(echo.HeaderAuthorization, "Bearer "+variables.knownValues["write2"])
 	response = httptest.NewRecorder()
 	c = e.NewContext(request, response)
 	if assert.NoError(t, h.GetSmsSubscriptions(c)) {
@@ -127,7 +127,7 @@ func TestGetSmsSubscriptions(t *testing.T) {
 	t.Log("Testing slug only.")
 	request = httptest.NewRequest(http.MethodPost, "/sms", strings.NewReader(string(body)))
 	request.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
-	request.Header.Set(echo.HeaderAuthorization, "Bearer "+variables.knownValues["read"])
+	request.Header.Set(echo.HeaderAuthorization, "Bearer "+variables.knownValues["write2"])
 	response = httptest.NewRecorder()
 	c = e.NewContext(request, response)
 	if assert.NoError(t, h.GetSmsSubscriptions(c)) {
@@ -153,7 +153,7 @@ func TestGetSmsSubscriptions(t *testing.T) {
 	}
 	request = httptest.NewRequest(http.MethodPost, "/sms", strings.NewReader(string(body)))
 	request.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
-	request.Header.Set(echo.HeaderAuthorization, "Bearer "+variables.knownValues["read"])
+	request.Header.Set(echo.HeaderAuthorization, "Bearer "+variables.knownValues["write"])
 	response = httptest.NewRecorder()
 	c = e.NewContext(request, response)
 	if assert.NoError(t, h.GetSmsSubscriptions(c)) {
@@ -178,7 +178,7 @@ func TestGetSmsSubscriptions(t *testing.T) {
 	}
 	request = httptest.NewRequest(http.MethodPost, "/sms", strings.NewReader(string(body)))
 	request.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
-	request.Header.Set(echo.HeaderAuthorization, "Bearer "+variables.knownValues["read"])
+	request.Header.Set(echo.HeaderAuthorization, "Bearer "+variables.knownValues["write"])
 	response = httptest.NewRecorder()
 	c = e.NewContext(request, response)
 	if assert.NoError(t, h.GetSmsSubscriptions(c)) {
@@ -195,7 +195,7 @@ func TestGetSmsSubscriptions(t *testing.T) {
 	}
 	request = httptest.NewRequest(http.MethodPost, "/sms", strings.NewReader(string(body)))
 	request.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
-	request.Header.Set(echo.HeaderAuthorization, "Bearer "+variables.knownValues["read"])
+	request.Header.Set(echo.HeaderAuthorization, "Bearer "+variables.knownValues["write"])
 	response = httptest.NewRecorder()
 	c = e.NewContext(request, response)
 	if assert.NoError(t, h.GetSmsSubscriptions(c)) {
@@ -212,6 +212,38 @@ func TestGetSmsSubscriptions(t *testing.T) {
 	request = httptest.NewRequest(http.MethodPost, "/sms", strings.NewReader(string(body)))
 	request.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
 	request.Header.Set(echo.HeaderAuthorization, "Bearer "+variables.knownValues["write"])
+	response = httptest.NewRecorder()
+	c = e.NewContext(request, response)
+	if assert.NoError(t, h.GetSmsSubscriptions(c)) {
+		assert.Equal(t, http.StatusUnauthorized, response.Code)
+	}
+	// Read keys are built into public pages, so they can't get names and phone numbers.
+	t.Log("Testing read key for the account's own event.")
+	body, err = json.Marshal(types.GetSmsSubscriptionsRequest{
+		Slug: variables.events["event2"].Slug,
+	})
+	if err != nil {
+		t.Fatalf("Error encoding request body into json object: %v", err)
+	}
+	request = httptest.NewRequest(http.MethodPost, "/sms", strings.NewReader(string(body)))
+	request.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+	request.Header.Set(echo.HeaderAuthorization, "Bearer "+variables.knownValues["read"])
+	response = httptest.NewRecorder()
+	c = e.NewContext(request, response)
+	if assert.NoError(t, h.GetSmsSubscriptions(c)) {
+		assert.Equal(t, http.StatusUnauthorized, response.Code)
+	}
+	// Another account's write key can't get an unrestricted event's subscriptions either.
+	t.Log("Testing another account's write key on an unrestricted event.")
+	body, err = json.Marshal(types.GetSmsSubscriptionsRequest{
+		Slug: variables.events["event1"].Slug,
+	})
+	if err != nil {
+		t.Fatalf("Error encoding request body into json object: %v", err)
+	}
+	request = httptest.NewRequest(http.MethodPost, "/sms", strings.NewReader(string(body)))
+	request.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+	request.Header.Set(echo.HeaderAuthorization, "Bearer "+variables.knownValues["write2"])
 	response = httptest.NewRecorder()
 	c = e.NewContext(request, response)
 	if assert.NoError(t, h.GetSmsSubscriptions(c)) {

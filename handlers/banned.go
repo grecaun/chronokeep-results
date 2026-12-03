@@ -46,9 +46,40 @@ func (h Handler) AddBannedPhone(c *echo.Context) error {
 	return c.NoContent(http.StatusOK)
 }
 
+// requireWriteKey checks that the request has a valid, unexpired write or delete key. The blocked
+// lists are every email address and phone number that has asked not to be contacted, so read keys,
+// which are built into public pages like the results website, can't get them.
+// It returns false after sending the error response.
+func requireWriteKey(c *echo.Context) (bool, error) {
+	k, err := retrieveKey(c.Request())
+	if err != nil || k == nil {
+		return false, getAPIError(c, http.StatusUnauthorized, "Error Getting Key From Authorization Header", err)
+	}
+	mkey, err := database.GetKeyAndAccount(*k)
+	if err != nil {
+		return false, getAPIError(c, http.StatusInternalServerError, "Error Retrieving Key/Account", err)
+	}
+	if mkey == nil || mkey.Key == nil || mkey.Account == nil {
+		return false, getAPIError(c, http.StatusUnauthorized, "Key/Account Not Found", nil)
+	}
+	if mkey.Key.Expired() {
+		return false, getAPIError(c, http.StatusUnauthorized, "Expired Key", nil)
+	}
+	if !mkey.Key.IsAllowed(c.Request().Referer()) {
+		return false, getAPIError(c, http.StatusUnauthorized, "Host Not Allowed", nil)
+	}
+	if mkey.Key.Type != "write" && mkey.Key.Type != "delete" {
+		return false, getAPIError(c, http.StatusUnauthorized, "Key Not Allowed", errors.New("read key not allowed to get blocked list"))
+	}
+	return true, nil
+}
+
 func (h Handler) GetBannedPhones(c *echo.Context) error {
 	if c.Request().Method != http.MethodGet {
 		return getAPIError(c, http.StatusBadRequest, "Invalid Method", nil)
+	}
+	if ok, err := requireWriteKey(c); !ok {
+		return err
 	}
 	phones, err := database.GetBlockedPhones()
 	if err != nil {
@@ -116,6 +147,9 @@ func (h Handler) AddBannedEmail(c *echo.Context) error {
 func (h Handler) GetBannedEmails(c *echo.Context) error {
 	if c.Request().Method != http.MethodGet {
 		return getAPIError(c, http.StatusBadRequest, "Invalid Method", nil)
+	}
+	if ok, err := requireWriteKey(c); !ok {
+		return err
 	}
 	emails, err := database.GetBlockedEmails()
 	if err != nil {

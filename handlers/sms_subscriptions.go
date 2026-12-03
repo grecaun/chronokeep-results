@@ -20,6 +20,7 @@ package handlers
 
 import (
 	"chronokeep/results/types"
+	"errors"
 	"net/http"
 	"time"
 
@@ -60,6 +61,11 @@ func (h Handler) GetSmsSubscriptions(c *echo.Context) error {
 	if !mkey.Key.IsAllowed(c.Request().Referer()) {
 		return getAPIError(c, http.StatusUnauthorized, "Host Not Allowed", nil)
 	}
+	// Subscriptions hold names and phone numbers, so read keys can't get them. Read keys are
+	// built into public pages (the results website), which would let anyone read them.
+	if mkey.Key.Type != "write" && mkey.Key.Type != "delete" {
+		return getAPIError(c, http.StatusUnauthorized, "Key Not Allowed", errors.New("read key not allowed to get sms subscriptions"))
+	}
 	mult, err := database.GetEventAndYear(request.Slug, year)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Event/Year", err)
@@ -67,7 +73,8 @@ func (h Handler) GetSmsSubscriptions(c *echo.Context) error {
 	if mult == nil || mult.Event == nil || mult.EventYear == nil {
 		return getAPIError(c, http.StatusNotFound, "Event/Year Not Found", nil)
 	}
-	if mult.Event.AccessRestricted && mkey.Account.Identifier != mult.Event.AccountIdentifier {
+	// Only the event's own account can get its subscriptions, whether or not the event is restricted.
+	if mkey.Account.Identifier != mult.Event.AccountIdentifier {
 		return getAPIError(c, http.StatusUnauthorized, "Restricted Event", nil)
 	}
 	subs, err := database.GetSubscribedPhones(mult.EventYear.Identifier)

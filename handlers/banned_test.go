@@ -170,7 +170,7 @@ func TestAddBannedPhone(t *testing.T) {
 
 func TestGetBannedPhones(t *testing.T) {
 	// GET
-	_, finalize := setupTests(t)
+	variables, finalize := setupTests(t)
 	defer finalize(t)
 	e := echo.New()
 	h := Handler{}
@@ -184,6 +184,27 @@ func TestGetBannedPhones(t *testing.T) {
 	if assert.NoError(t, h.GetBannedPhones(c)) {
 		assert.Equal(t, http.StatusBadRequest, response.Code)
 	}
+	// The list is every phone that asked not to be contacted, so it needs a write or delete key.
+	for _, tc := range []struct {
+		name   string
+		header string
+	}{
+		{"no key", ""},
+		{"invalid key", "Bearer not-a-valid-key"},
+		{"expired key", "Bearer " + variables.knownValues["expired2"]},
+		{"read key", "Bearer " + variables.knownValues["read"]},
+	} {
+		t.Logf("Testing %s.", tc.name)
+		request = httptest.NewRequest(http.MethodGet, "/blocked/phones/get", strings.NewReader(""))
+		if tc.header != "" {
+			request.Header.Set(echo.HeaderAuthorization, tc.header)
+		}
+		response = httptest.NewRecorder()
+		c = e.NewContext(request, response)
+		if assert.NoError(t, h.GetBannedPhones(c)) {
+			assert.Equal(t, http.StatusUnauthorized, response.Code)
+		}
+	}
 	// Test valid request
 	phones := []string{
 		"3455554534",
@@ -194,6 +215,7 @@ func TestGetBannedPhones(t *testing.T) {
 	t.Log("Testing valid request.")
 	request = httptest.NewRequest(http.MethodGet, "/blocked/phones/get", strings.NewReader(""))
 	request.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+	request.Header.Set(echo.HeaderAuthorization, "Bearer "+variables.knownValues["write"])
 	response = httptest.NewRecorder()
 	c = e.NewContext(request, response)
 	if assert.NoError(t, h.GetBannedPhones(c)) {
@@ -209,6 +231,7 @@ func TestGetBannedPhones(t *testing.T) {
 	assert.NoError(t, err)
 	request = httptest.NewRequest(http.MethodGet, "/blocked/phones/get", strings.NewReader(""))
 	request.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+	request.Header.Set(echo.HeaderAuthorization, "Bearer "+variables.knownValues["write"])
 	response = httptest.NewRecorder()
 	c = e.NewContext(request, response)
 	if assert.NoError(t, h.GetBannedPhones(c)) {
@@ -231,6 +254,7 @@ func TestGetBannedPhones(t *testing.T) {
 	t.Log("Testing repeat valid request.")
 	request = httptest.NewRequest(http.MethodGet, "/blocked/phones/get", strings.NewReader(""))
 	request.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+	request.Header.Set(echo.HeaderAuthorization, "Bearer "+variables.knownValues["write"])
 	response = httptest.NewRecorder()
 	c = e.NewContext(request, response)
 	if assert.NoError(t, h.GetBannedPhones(c)) {
@@ -648,7 +672,7 @@ func TestAddBannedEmail(t *testing.T) {
 
 func TestGetBannedEmails(t *testing.T) {
 	// GET
-	_, finalize := setupTests(t)
+	variables, finalize := setupTests(t)
 	defer finalize(t)
 	e := echo.New()
 	h := Handler{}
@@ -662,6 +686,27 @@ func TestGetBannedEmails(t *testing.T) {
 	if assert.NoError(t, h.GetBannedEmails(c)) {
 		assert.Equal(t, http.StatusBadRequest, response.Code)
 	}
+	// The list is every email that asked not to be contacted, so it needs a write or delete key.
+	for _, tc := range []struct {
+		name   string
+		header string
+	}{
+		{"no key", ""},
+		{"invalid key", "Bearer not-a-valid-key"},
+		{"expired key", "Bearer " + variables.knownValues["expired2"]},
+		{"read key", "Bearer " + variables.knownValues["read"]},
+	} {
+		t.Logf("Testing %s.", tc.name)
+		request = httptest.NewRequest(http.MethodGet, "/blocked/emails/get", strings.NewReader(""))
+		if tc.header != "" {
+			request.Header.Set(echo.HeaderAuthorization, tc.header)
+		}
+		response = httptest.NewRecorder()
+		c = e.NewContext(request, response)
+		if assert.NoError(t, h.GetBannedEmails(c)) {
+			assert.Equal(t, http.StatusUnauthorized, response.Code)
+		}
+	}
 	// Test valid request
 	emails := []string{
 		"test@test.com",
@@ -672,6 +717,7 @@ func TestGetBannedEmails(t *testing.T) {
 	t.Log("Testing valid request.")
 	request = httptest.NewRequest(http.MethodGet, "/blocked/emails/get", strings.NewReader(""))
 	request.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+	request.Header.Set(echo.HeaderAuthorization, "Bearer "+variables.knownValues["write"])
 	response = httptest.NewRecorder()
 	c = e.NewContext(request, response)
 	if assert.NoError(t, h.GetBannedEmails(c)) {
@@ -687,6 +733,7 @@ func TestGetBannedEmails(t *testing.T) {
 	assert.NoError(t, err)
 	request = httptest.NewRequest(http.MethodGet, "/blocked/emails/get", strings.NewReader(""))
 	request.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+	request.Header.Set(echo.HeaderAuthorization, "Bearer "+variables.knownValues["write"])
 	response = httptest.NewRecorder()
 	c = e.NewContext(request, response)
 	if assert.NoError(t, h.GetBannedEmails(c)) {
@@ -709,6 +756,7 @@ func TestGetBannedEmails(t *testing.T) {
 	t.Log("Testing repeat valid request.")
 	request = httptest.NewRequest(http.MethodGet, "/blocked/emails/get", strings.NewReader(""))
 	request.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+	request.Header.Set(echo.HeaderAuthorization, "Bearer "+variables.knownValues["write"])
 	response = httptest.NewRecorder()
 	c = e.NewContext(request, response)
 	if assert.NoError(t, h.GetBannedEmails(c)) {
