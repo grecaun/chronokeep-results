@@ -60,8 +60,9 @@ func (h Handler) Bind(group *echo.Group) {
 	group.POST("/bibchips/add", h.AddBibChips)
 	group.DELETE("/bibchips/delete", h.DeleteBibChips)
 	// Account Login
-	group.POST("/account/login", h.Login)
-	group.POST("/account/refresh", h.Refresh)
+	limiter := loginRateLimiter()
+	group.POST("/account/login", h.Login, limiter)
+	group.POST("/account/refresh", h.Refresh, limiter)
 	// Blocked/banned emails/phone numbers
 	group.POST("/blocked/phones/add", h.AddBannedPhone)
 	group.GET("/blocked/phones/get", h.GetBannedPhones)

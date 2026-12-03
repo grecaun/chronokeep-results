@@ -21,6 +21,13 @@ Account management uses the token from `POST /account/login` instead.
 | Accounts and keys | `/account/...`, `/key/...` |
 | Health | `/health` |
 
+Names and phone numbers are only given to write or delete keys, never read keys, since read keys
+are built into public pages like the results website:
+
+- `POST /participants` and `POST /sms` need a write or delete key from the event's own account.
+- `GET /blocked/phones/get` and `GET /blocked/emails/get` need a write or delete key from any
+  account.
+
 ### Live results stream
 
 `GET /results/stream?slug=<event>&year=<year>&key=<key>` keeps a
@@ -84,6 +91,13 @@ Root's crontab:
 - archives the previous month's logs on the 1st with `zip-logs.sh`.
 
 ## Security
+
+### Logins
+
+Each IP address can make 10 requests to `/account/login` and `/account/refresh` at once, then one
+every 6 seconds; anything more gets a 429. The IP comes from the connection, not
+`X-Forwarded-For`, so it can't be faked. A login for an email with no account takes as long as a
+wrong password, so the timing doesn't show which emails have accounts.
 
 ### Timeouts
 
