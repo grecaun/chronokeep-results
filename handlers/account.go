@@ -19,8 +19,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 package handlers
 
 import (
+	"chronokeep/results/auth"
 	"chronokeep/results/types"
 	"errors"
+	"fmt"
 	"net/http"
 
 	"github.com/labstack/echo/v5"
@@ -124,6 +126,10 @@ func (h Handler) LinkAccounts(c *echo.Context) error {
 	if err != nil || subAccount == nil {
 		return getAPIError(c, http.StatusNotFound, "Account Not Found", errors.New("sub account not found"))
 	}
+	// linked accounts are only for registering people
+	if "registration" != subAccount.Type {
+		return getAPIError(c, http.StatusBadRequest, "Only Registration Accounts Can Be Linked", nil)
+	}
 	err = database.LinkAccounts(*account, *subAccount)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Database Error", err)
@@ -133,6 +139,68 @@ func (h Handler) LinkAccounts(c *echo.Context) error {
 	})
 }
 
+
+// AddLinkedAccount makes a new registration account in the accounts API and links it to the account
+// asking for it. Only admin and paid accounts can make them.
+func (h Handler) AddLinkedAccount(c *echo.Context) error {
+	var request types.AddLinkedAccountRequest
+	err := c.Bind(&request)
+	if err != nil {
+		return getAPIError(c, http.StatusBadRequest, "Invalid Request", nil)
+	}
+	account, err := verifyToken(c.Request())
+	if err != nil {
+		return getAPIError(c, http.StatusUnauthorized, "Unauthorized Token", err)
+	}
+	// only allow admin/paid accounts to link accounts
+	if account.Type != "admin" && account.Type != "paid" {
+		return getAPIError(c, http.StatusUnauthorized, "Unauthorized", nil)
+	}
+	err = h.validate.Struct(request)
+	if err != nil {
+		return getAPIError(c, http.StatusBadRequest, "Invalid Request", err)
+	}
+	if len(request.Password) < 8 {
+		return getAPIError(c, http.StatusBadRequest, "Minimum Password Length (8) Not Met", nil)
+	}
+	_, err = accountsAPI.AddAccount(request.Name, request.Email, request.Password, "registration")
+	if errors.Is(err, auth.ErrExists) {
+		return getAPIError(c, http.StatusConflict, "Account Already Exists", err)
+	}
+	if err != nil {
+		return getAPIError(c, http.StatusInternalServerError, "Unable To Add Account", err)
+	}
+	subAccount, err := findAccount(request.Email)
+	if err != nil || subAccount == nil {
+		return getAPIError(c, http.StatusInternalServerError, "Unable To Add Account", fmt.Errorf("error finding added account: %v", err))
+	}
+	err = database.LinkAccounts(*account, *subAccount)
+	if err != nil {
+		return getAPIError(c, http.StatusInternalServerError, "Database Error", err)
+	}
+	return c.JSON(http.StatusOK, types.ModifyAccountResponse{
+		Account: *subAccount,
+	})
+}
+
+// GetAccountLinks lists every link between two accounts, so an admin can see whose each linked
+// account is.
+func (h Handler) GetAccountLinks(c *echo.Context) error {
+	account, err := verifyToken(c.Request())
+	if err != nil {
+		return getAPIError(c, http.StatusUnauthorized, "Unauthorized Token", err)
+	}
+	if account.Type != "admin" {
+		return getAPIError(c, http.StatusUnauthorized, "Unauthorized", nil)
+	}
+	links, err := database.GetAllLinks()
+	if err != nil {
+		return getAPIError(c, http.StatusInternalServerError, "Database Error", err)
+	}
+	return c.JSON(http.StatusOK, types.GetAccountLinksResponse{
+		Links: links,
+	})
+}
 
 func (h Handler) UnlinkAccounts(c *echo.Context) error {
 	var request types.DeleteAccountRequest

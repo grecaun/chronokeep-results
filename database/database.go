@@ -43,6 +43,7 @@ type Database interface {
 	GetAccountByAuthID(id int64) (*types.Account, error)
 	GetAccounts() ([]types.Account, error)
 	GetLinkedAccounts(email string) ([]types.Account, error)
+	GetAllLinks() ([]types.AccountLink, error)
 	LinkAccounts(main types.Account, sub types.Account) error
 	UnlinkAccounts(main types.Account, sub types.Account) error
 	AddAccount(account types.Account) (*types.Account, error)

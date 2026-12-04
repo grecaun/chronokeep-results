@@ -754,6 +754,16 @@ func TestGetLinkedAccounts(t *testing.T) {
 	if assert.NoError(t, err) {
 		assert.Equal(t, 1, len(a))
 	}
+	// every link, by email
+	links, err := db.GetAllLinks()
+	if assert.NoError(t, err) {
+		assert.ElementsMatch(t, []types.AccountLink{
+			{Main: acc1.Email, Sub: subAcc1.Email},
+			{Main: acc1.Email, Sub: subAcc2.Email},
+			{Main: acc1.Email, Sub: subAcc3.Email},
+			{Main: acc2.Email, Sub: subAcc1.Email},
+		}, links)
+	}
 }
 
 func TestLinkAccounts(t *testing.T) {

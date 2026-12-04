@@ -38,6 +38,8 @@ var (
 	ErrNoAccess = errors.New("account has no access to results")
 	// ErrNotFound means the accounts API has no account with that email.
 	ErrNotFound = errors.New("account not found in accounts api")
+	// ErrExists means the accounts API already has an account with that email.
+	ErrExists = errors.New("account already exists in accounts api")
 	// ErrInternalKey means the accounts API turned down INTERNAL_KEY, so the two aren't set the same.
 	ErrInternalKey = errors.New("accounts api refused INTERNAL_KEY, check it matches the accounts api's")
 )
@@ -78,6 +80,8 @@ type Accounts interface {
 	Verify(token string) (*Account, string, error)
 	// GetAccount looks up an account by email.
 	GetAccount(email string) (*Account, error)
+	// AddAccount adds an account that can only use results, as the given type.
+	AddAccount(name, email, password, accessType string) (*Account, error)
 }
 
 // AccountsAPI calls the accounts API's internal endpoints.
@@ -186,4 +190,33 @@ func (a *AccountsAPI) GetAccount(email string) (*Account, error) {
 		return nil, ErrNotFound
 	}
 	return nil, fmt.Errorf("accounts api answered get account with %v", status)
+}
+
+// AddAccount asks the accounts API to add an account that can only use results, as the given type,
+// such as a registration account someone is linking to theirs.
+func (a *AccountsAPI) AddAccount(name, email, password, accessType string) (*Account, error) {
+	var response struct {
+		Account Account `json:"account"`
+	}
+	status, err := a.post(
+		"/account/add",
+		map[string]string{
+			"name":     name,
+			"email":    email,
+			"password": password,
+			"service":  Service,
+			"type":     accessType,
+		},
+		&response,
+	)
+	if err != nil {
+		return nil, err
+	}
+	switch status {
+	case http.StatusOK:
+		return &response.Account, nil
+	case http.StatusConflict:
+		return nil, ErrExists
+	}
+	return nil, fmt.Errorf("accounts api answered add account with %v", status)
 }

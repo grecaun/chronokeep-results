@@ -19,7 +19,7 @@ The account routes use an access token from the Chronokeep accounts API instead 
 | Distances, segments, bib chips | `/distances`, `/segments`, `/bibchips`, and `add`, `delete` for each |
 | SMS | `/sms`, `/sms/add`, `/sms/remove`, `/twilio`, `/blocked/phones/...`, `/blocked/emails/...` |
 | Registration | `/r/event`, `/r/event-year`, `/r/participants` and their `add`, `update`, `delete` routes |
-| Accounts and keys | `/account`, `/account/all`, `/account/link`, `/account/unlink`, `/key/...` |
+| Accounts and keys | `/account`, `/account/all`, `/account/link`, `/account/link/add`, `/account/links`, `/account/unlink`, `/key/...` |
 | Health | `/health` |
 
 Names and phone numbers are only given to write or delete keys, never read keys, since read keys

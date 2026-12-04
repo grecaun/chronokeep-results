@@ -49,6 +49,18 @@ type GetAccountRequest struct {
 	Email *string `json:"email"`
 }
 
+// GetAccountLinksResponse Struct used to respond with every link between two accounts.
+type GetAccountLinksResponse struct {
+	Links []AccountLink `json:"links"`
+}
+
+// AddLinkedAccountRequest Struct used to make a registration account linked to your own.
+type AddLinkedAccountRequest struct {
+	Name     string `json:"name" validate:"required"`
+	Email    string `json:"email" validate:"email,required"`
+	Password string `json:"password"`
+}
+
 // DeleteAccountRequest Struct used to name an account to link or unlink.
 type DeleteAccountRequest struct {
 	Email string `json:"email" validate:"email,required"`

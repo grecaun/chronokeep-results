@@ -87,6 +87,28 @@ func (f *fakeAccounts) GetAccount(email string) (*auth.Account, error) {
 	return &account, nil
 }
 
+func (f *fakeAccounts) AddAccount(name, email, password, accessType string) (*auth.Account, error) {
+	existing, err := database.GetAccount(email)
+	if err != nil {
+		return nil, err
+	}
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	if _, ok := f.only[email]; ok || existing != nil {
+		return nil, auth.ErrExists
+	}
+	f.next++
+	account := auth.Account{
+		Identifier: 5000 + int64(f.next),
+		Name:       name,
+		Email:      email,
+		Type:       "user",
+		Access:     map[string]string{auth.Service: accessType},
+	}
+	f.only[email] = account
+	return &account, nil
+}
+
 // fake returns the fake accounts API the tests are using.
 func fake() *fakeAccounts {
 	return accountsAPI.(*fakeAccounts)

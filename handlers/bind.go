@@ -86,6 +86,8 @@ func (h Handler) BindRestricted(group *echo.Group) {
 	group.POST("/account", h.GetAccount)
 	group.GET("/account/all", h.GetAccounts)
 	group.PUT("/account/link", h.LinkAccounts)
+	group.POST("/account/link/add", h.AddLinkedAccount)
+	group.GET("/account/links", h.GetAccountLinks)
 	group.PUT("/account/unlink", h.UnlinkAccounts)
 	// Key handlers
 	group.POST("/key", h.GetKeys)

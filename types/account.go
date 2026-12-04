@@ -67,3 +67,9 @@ func (a *Account) Validate(validate *validator.Validate) error {
 	return validate.Struct(a)
 }
 
+// AccountLink is one account linked to another, by their emails. Main is the account the other is
+// linked to.
+type AccountLink struct {
+	Main string `json:"main"`
+	Sub  string `json:"sub"`
+}

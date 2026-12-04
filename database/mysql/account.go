@@ -125,6 +125,38 @@ func (m *MySQL) GetLinkedAccounts(email string) ([]types.Account, error) {
 	return outAccounts, nil
 }
 
+// GetAllLinks Gets every link between two accounts, by their emails.
+func (m *MySQL) GetAllLinks() ([]types.AccountLink, error) {
+	db, err := m.GetDB()
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancelfunc := context.WithTimeout(context.Background(), time.Second*5)
+	defer cancelfunc()
+	res, err := db.QueryContext(
+		ctx,
+		"SELECT b.account_email, a.account_email FROM linked_accounts l JOIN account a ON a.account_id=l.sub_account_id "+
+			"JOIN account b ON b.account_id=l.main_account_id WHERE a.account_deleted=FALSE AND b.account_deleted=FALSE;",
+	)
+	if err != nil {
+		return nil, fmt.Errorf("error retrieving account links: %v", err)
+	}
+	defer res.Close()
+	outLinks := []types.AccountLink{}
+	for res.Next() {
+		var link types.AccountLink
+		err := res.Scan(
+			&link.Main,
+			&link.Sub,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("error getting account link: %v", err)
+		}
+		outLinks = append(outLinks, link)
+	}
+	return outLinks, nil
+}
+
 // LinkAccounts Links one accoutn to another.
 func (m *MySQL) LinkAccounts(main types.Account, sub types.Account) error {
 	if sub.Type != "registration" {
