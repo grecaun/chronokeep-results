@@ -23,10 +23,38 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/labstack/echo/v5"
 )
+
+// findBibConflict looks for another participant in the event year already using the given bib.
+// alternateId is the id of the participant being saved so it isn't counted against itself.
+// Returns the participant using the bib, or nil if the bib is free.
+func findBibConflict(eventYearID int64, bib string, alternateId string) (*types.Participant, error) {
+	var output *types.Participant = nil
+	bib = strings.TrimSpace(bib)
+	if len(bib) < 1 {
+		return output, nil
+	}
+	participants, err := database.GetParticipants(eventYearID, 0, 0, nil)
+	if err != nil {
+		return nil, fmt.Errorf("error retrieving participants: %v", err)
+	}
+	for i := range participants {
+		if participants[i].AlternateId != alternateId && strings.EqualFold(strings.TrimSpace(participants[i].Bib), bib) {
+			output = &participants[i]
+			break
+		}
+	}
+	return output, nil
+}
+
+// bibTakenMessage tells the user who already has a bib.
+func bibTakenMessage(bib string, other *types.Participant) string {
+	return fmt.Sprintf("Bib %s is already assigned to %s %s.", strings.TrimSpace(bib), other.First, other.Last)
+}
 
 func (h Handler) RGetParticipants(c *echo.Context) error {
 	var request types.GetParticipantsRequest
@@ -134,9 +162,18 @@ func (h Handler) RAddParticipant(c *echo.Context) error {
 	if len(partToAdd) < 1 {
 		return getAPIError(c, http.StatusBadRequest, "Invalid", nil)
 	}
-	// create random alternate id if none is set
+	// create a unique alternate id if none is set, two people with the same name
+	// would otherwise overwrite each other
 	if len(partToAdd[0].AlternateId) < 1 {
-		partToAdd[0].AlternateId = fmt.Sprintf("new%s%s", partToAdd[0].First, partToAdd[0].Last)
+		partToAdd[0].AlternateId = fmt.Sprintf("new%s%s%d", partToAdd[0].First, partToAdd[0].Last, time.Now().UnixNano())
+	}
+	// make sure nobody else already has this bib
+	other, err := findBibConflict(multi.EventYear.Identifier, partToAdd[0].Bib, partToAdd[0].AlternateId)
+	if err != nil {
+		return getAPIError(c, http.StatusInternalServerError, "Error Checking Bib", err)
+	}
+	if other != nil {
+		return getAPIError(c, http.StatusConflict, bibTakenMessage(partToAdd[0].Bib, other), nil)
 	}
 	partToAdd[0].UpdatedAt = time.Now().UTC().Unix()
 	participants, err := database.AddParticipants(multi.EventYear.Identifier, partToAdd)
@@ -239,6 +276,14 @@ func (h Handler) RUpdateParticipant(c *echo.Context) error {
 	}
 	if err := request.Participant.Validate(h.validate); err != nil {
 		return getAPIError(c, http.StatusBadRequest, "Invalid Participant", err)
+	}
+	// make sure nobody else already has this bib
+	other, err := findBibConflict(multi.EventYear.Identifier, request.Participant.Bib, request.Participant.AlternateId)
+	if err != nil {
+		return getAPIError(c, http.StatusInternalServerError, "Error Checking Bib", err)
+	}
+	if other != nil {
+		return getAPIError(c, http.StatusConflict, bibTakenMessage(request.Participant.Bib, other), nil)
 	}
 	// set the updated at field on the participant
 	request.Participant.UpdatedAt = time.Now().UTC().Unix()

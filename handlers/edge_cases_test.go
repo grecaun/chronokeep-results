@@ -443,6 +443,7 @@ func TestRUpdateParticipantValidation(t *testing.T) {
 	// Unknown participant.
 	unknown := valid
 	unknown.AlternateId = "does-not-exist"
+	unknown.Bib = "does-not-exist"
 	request, response = jsonRequest(t, http.MethodPost, "/r/participants/update", types.UpdateParticipantRequest{
 		Slug: "event1", Year: "2021", Participant: unknown,
 	}, token)
@@ -494,5 +495,69 @@ func TestBindRegistersAllRoutes(t *testing.T) {
 		"DELETE /participants/delete",
 	} {
 		assert.True(t, paths[want], want)
+	}
+}
+
+func TestRParticipantBibTaken(t *testing.T) {
+	variables, finalize := setupTests(t)
+	defer finalize(t)
+	e := echo.New()
+	h := Handler{}
+	h.Setup()
+	token := loginToken(t, variables.accounts[0])
+	// Moving participant 5 onto bib 6 is refused and names who has it.
+	taken := types.Participant{
+		AlternateId: "5", Bib: " 6 ", First: "Jane", Last: "Doe", Birthdate: "2/3/1990",
+		Gender: "Woman", AgeGroup: "30-39", Distance: "Marathon",
+	}
+	request, response := jsonRequest(t, http.MethodPost, "/r/participants/update", types.UpdateParticipantRequest{
+		Slug: "event1", Year: "2021", Participant: taken,
+	}, token)
+	if assert.NoError(t, h.RUpdateParticipant(e.NewContext(request, response))) && assert.Equal(t, http.StatusConflict, response.Code) {
+		var resp APIError
+		assert.NoError(t, json.Unmarshal(response.Body.Bytes(), &resp))
+		assert.Equal(t, "Bib 6 is already assigned to John6 Smith.", resp.Message)
+	}
+	// Keeping your own bib is fine.
+	own := taken
+	own.Bib = "5"
+	request, response = jsonRequest(t, http.MethodPost, "/r/participants/update", types.UpdateParticipantRequest{
+		Slug: "event1", Year: "2021", Participant: own,
+	}, token)
+	if assert.NoError(t, h.RUpdateParticipant(e.NewContext(request, response))) {
+		assert.Equal(t, http.StatusOK, response.Code)
+	}
+	// Adding someone new with a taken bib is refused.
+	walkup := types.Participant{Bib: "6", First: "Walk", Last: "Up", Birthdate: "1/2/1980", Distance: "Marathon"}
+	request, response = jsonRequest(t, http.MethodPost, "/r/participants/add", types.AddParticipantRequest{
+		Slug: "event1", Year: "2021", Participant: walkup,
+	}, token)
+	if assert.NoError(t, h.RAddParticipant(e.NewContext(request, response))) {
+		assert.Equal(t, http.StatusConflict, response.Code)
+	}
+	// Two walk-ups with the same name both get saved instead of overwriting each other.
+	ids := make([]string, 0)
+	for _, bib := range []string{"9001", "9002"} {
+		walkup.Bib = bib
+		request, response = jsonRequest(t, http.MethodPost, "/r/participants/add", types.AddParticipantRequest{
+			Slug: "event1", Year: "2021", Participant: walkup,
+		}, token)
+		if assert.NoError(t, h.RAddParticipant(e.NewContext(request, response))) && assert.Equal(t, http.StatusOK, response.Code) {
+			var resp types.UpdateParticipantResponse
+			assert.NoError(t, json.Unmarshal(response.Body.Bytes(), &resp))
+			assert.Equal(t, bib, resp.Participant.Bib)
+			ids = append(ids, resp.Participant.AlternateId)
+		}
+	}
+	if assert.Len(t, ids, 2) {
+		assert.NotEqual(t, ids[0], ids[1])
+	}
+	// No bib yet is never a conflict.
+	walkup.Bib = ""
+	request, response = jsonRequest(t, http.MethodPost, "/r/participants/add", types.AddParticipantRequest{
+		Slug: "event1", Year: "2021", Participant: walkup,
+	}, token)
+	if assert.NoError(t, h.RAddParticipant(e.NewContext(request, response))) {
+		assert.Equal(t, http.StatusOK, response.Code)
 	}
 }
