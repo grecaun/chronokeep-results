@@ -86,7 +86,15 @@ func (h Handler) GetSmsSubscriptions(c *echo.Context) error {
 	})
 }
 
+// textSignUpOn turns signing up for and removing text alerts on. It's off because anyone could sign up
+// any phone number without its owner agreeing to get texts. It'll come back once a number has to
+// confirm it wants texts before it can be signed up.
+var textSignUpOn = false
+
 func (h Handler) AddSmsSubscription(c *echo.Context) error {
+	if !textSignUpOn {
+		return getAPIError(c, http.StatusServiceUnavailable, "Text Alerts Are Turned Off", nil)
+	}
 	var request types.AddSmsSubscriptionRequest
 	if err := c.Bind(&request); err != nil {
 		return getAPIError(c, http.StatusBadRequest, "Invalid Request Body", err)
@@ -173,6 +181,9 @@ func (h Handler) AddSmsSubscription(c *echo.Context) error {
 }
 
 func (h Handler) RemoveSmsSubscription(c *echo.Context) error {
+	if !textSignUpOn {
+		return getAPIError(c, http.StatusServiceUnavailable, "Text Alerts Are Turned Off", nil)
+	}
 	var request types.RemoveSmsSubscriptionRequest
 	if err := c.Bind(&request); err != nil {
 		return getAPIError(c, http.StatusBadRequest, "Invalid Request Body", err)

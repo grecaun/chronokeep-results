@@ -30,6 +30,12 @@ type GetBannedEmailsResponse struct {
 	Emails []string `json:"emails"`
 }
 
+// AddBannedEmailResponse has a token that lets the email be unblocked again for a while, so someone
+// who unsubscribed by mistake can undo it.
+type AddBannedEmailResponse struct {
+	Token string `json:"token"`
+}
+
 /*
 	Requests
 */
@@ -40,5 +46,7 @@ type ModifyBannedPhoneRequest struct {
 
 type ModifyBannedEmailRequest struct {
 	Email string `json:"email" validate:"email,required"`
+	// Token is the token from adding the email, needed to unblock it without a write key.
+	Token string `json:"token,omitempty"`
 }
 

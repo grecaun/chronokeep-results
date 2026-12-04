@@ -41,7 +41,7 @@ func (p *Postgres) getAccountInternal(email, key *string, id *int64) (*types.Acc
 		res, err = db.Query(
 			ctx,
 			"SELECT account_id, account_name, account_email, account_type, account_password, account_locked, "+
-				"account_wrong_pass, account_token, account_refresh_token FROM account WHERE account_deleted=FALSE "+
+				"account_wrong_pass, account_token, account_refresh_token, account_locked_until, account_lockouts FROM account WHERE account_deleted=FALSE "+
 				"AND account_email=$1;",
 			email,
 		)
@@ -49,7 +49,7 @@ func (p *Postgres) getAccountInternal(email, key *string, id *int64) (*types.Acc
 		res, err = db.Query(
 			ctx,
 			"SELECT account_id, account_name, account_email, account_type, account_password, account_locked, "+
-				"account_wrong_pass, account_token, account_refresh_token FROM account NATURAL JOIN api_key WHERE "+
+				"account_wrong_pass, account_token, account_refresh_token, account_locked_until, account_lockouts FROM account NATURAL JOIN api_key WHERE "+
 				"account_deleted=FALSE AND key_deleted=FALSE AND key_value=$1;",
 			key,
 		)
@@ -57,7 +57,7 @@ func (p *Postgres) getAccountInternal(email, key *string, id *int64) (*types.Acc
 		res, err = db.Query(
 			ctx,
 			"SELECT account_id, account_name, account_email, account_type, account_password, account_locked, "+
-				"account_wrong_pass, account_token, account_refresh_token FROM account WHERE account_deleted=FALSE "+
+				"account_wrong_pass, account_token, account_refresh_token, account_locked_until, account_lockouts FROM account WHERE account_deleted=FALSE "+
 				"AND account_id=$1;",
 			id,
 		)
@@ -80,10 +80,13 @@ func (p *Postgres) getAccountInternal(email, key *string, id *int64) (*types.Acc
 			&outAccount.WrongPassAttempts,
 			&outAccount.Token,
 			&outAccount.RefreshToken,
+			&outAccount.LockedUntil,
+			&outAccount.Lockouts,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("error getting account information: %v", err)
 		}
+		outAccount.CheckLock(time.Now())
 	} else {
 		return nil, nil
 	}
@@ -101,7 +104,7 @@ func (p *Postgres) GetLinkedAccounts(email string) ([]types.Account, error) {
 	res, err := db.Query(
 		ctx,
 		"SELECT a.account_id, a.account_name, a.account_email, a.account_type, a.account_password, a.account_locked, "+
-			"a.account_wrong_pass, a.account_token, a.account_refresh_token FROM account a JOIN linked_accounts l ON "+
+			"a.account_wrong_pass, a.account_token, a.account_refresh_token, a.account_locked_until, a.account_lockouts FROM account a JOIN linked_accounts l ON "+
 			"a.account_id = l.sub_account_id JOIN account b ON l.main_account_id=b.account_id WHERE b.account_email=$1 "+
 			"AND a.account_deleted=FALSE AND b.account_deleted=FALSE;",
 		email,
@@ -123,10 +126,13 @@ func (p *Postgres) GetLinkedAccounts(email string) ([]types.Account, error) {
 			&account.WrongPassAttempts,
 			&account.Token,
 			&account.RefreshToken,
+			&account.LockedUntil,
+			&account.Lockouts,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("error getting account information: %v", err)
 		}
+		account.CheckLock(time.Now())
 		outAccounts = append(outAccounts, account)
 	}
 	return outAccounts, nil
@@ -216,7 +222,7 @@ func (p *Postgres) GetAccounts() ([]types.Account, error) {
 	res, err := db.Query(
 		ctx,
 		"SELECT account_id, account_name, account_email, account_type, account_password, account_locked, "+
-			"account_wrong_pass, account_token, account_refresh_token FROM account WHERE account_deleted=FALSE;",
+			"account_wrong_pass, account_token, account_refresh_token, account_locked_until, account_lockouts FROM account WHERE account_deleted=FALSE;",
 	)
 	if err != nil {
 		return nil, fmt.Errorf("error retrieving accounts: %v", err)
@@ -235,10 +241,13 @@ func (p *Postgres) GetAccounts() ([]types.Account, error) {
 			&account.WrongPassAttempts,
 			&account.Token,
 			&account.RefreshToken,
+			&account.LockedUntil,
+			&account.Lockouts,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("error getting account information: %v", err)
 		}
+		account.CheckLock(time.Now())
 		outAccounts = append(outAccounts, account)
 	}
 	return outAccounts, nil
@@ -487,19 +496,25 @@ func (p *Postgres) InvalidPassword(account types.Account) error {
 	if err != nil {
 		return fmt.Errorf("error trying to retrieve account: %v", err)
 	}
-	locked := false
-	if pAcc.WrongPassAttempts >= database.MaxLoginAttempts {
-		locked = true
+	if pAcc == nil {
+		return errors.New("account not found")
 	}
-	stmt := "UPDATE account SET account_locked=$1, account_wrong_pass=account_wrong_pass + 1 WHERE account_email=$2;"
-	if locked {
-		stmt = "UPDATE account SET account_locked=$1, account_wrong_pass=account_wrong_pass + 1, account_token='', " +
-			"account_refresh_token='' WHERE account_email=$2;"
+	// Work out the new lock state from the account as read, which has already unlocked it if its lock ran
+	// out, then store all of it.
+	database.FailedLogin(pAcc, time.Now())
+	stmt := "UPDATE account SET account_locked=$1, account_wrong_pass=$2, account_locked_until=$3, " +
+		"account_lockouts=$4 WHERE account_email=$5;"
+	if pAcc.Locked {
+		stmt = "UPDATE account SET account_locked=$1, account_wrong_pass=$2, account_locked_until=$3, " +
+			"account_lockouts=$4, account_token='', account_refresh_token='' WHERE account_email=$5;"
 	}
 	res, err := db.Exec(
 		ctx,
 		stmt,
-		locked,
+		pAcc.Locked,
+		pAcc.WrongPassAttempts,
+		pAcc.LockedUntil,
+		pAcc.Lockouts,
 		account.Email,
 	)
 	if err != nil {
@@ -528,7 +543,8 @@ func (p *Postgres) ValidPassword(account types.Account) error {
 	defer cancelfunc()
 	_, err = db.Exec(
 		ctx,
-		"UPDATE account SET account_wrong_pass=0 WHERE account_email=$1;",
+		"UPDATE account SET account_wrong_pass=0, account_locked=FALSE, account_locked_until=0, "+
+			"account_lockouts=0 WHERE account_email=$1;",
 		account.Email,
 	)
 	if err != nil {
@@ -550,7 +566,8 @@ func (p *Postgres) UnlockAccount(account types.Account) error {
 	}
 	res, err := db.Exec(
 		ctx,
-		"UPDATE account SET account_wrong_pass=0, account_locked=FALSE WHERE account_email=$1;",
+		"UPDATE account SET account_wrong_pass=0, account_locked=FALSE, account_locked_until=0, "+
+			"account_lockouts=0 WHERE account_email=$1;",
 		account.Email,
 	)
 	if err != nil {

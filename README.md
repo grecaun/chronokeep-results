@@ -28,6 +28,18 @@ are built into public pages like the results website:
 - `GET /blocked/phones/get` and `GET /blocked/emails/get` need a write or delete key from any
   account.
 
+### Unsubscribing and text alerts
+
+Anyone can add an email to the blocked list with `POST /blocked/emails/add`, which is how the
+unsubscribe link in emails works. The answer has a `token` that lets that email be taken off the
+list again with `POST /blocked/emails/unblock` for the next 24 hours, so someone who unsubscribed
+by mistake can undo it. Otherwise unblocking needs a write or delete key. The tokens are signed with
+`SECRET_KEY`. The add and unblock routes have the same per-IP limit as logins.
+
+Signing up for text alerts (`/sms/add` and `/sms/remove`) is turned off and answers 503, because
+anyone could sign up a phone number without its owner agreeing. It'll come back once a number has
+to confirm it wants texts first.
+
 ### Live results stream
 
 `GET /results/stream?slug=<event>&year=<year>&key=<key>` keeps a
@@ -56,13 +68,17 @@ Settings come from environment variables, or from a `.env` file in the working d
 | `DB_USER` | Yes | Database user. |
 | `DB_PASSWORD` | | Database password. |
 | `PORT` | | Port to listen on. Defaults to `8181`. |
-| `VERSION` | | `production` for production. Anything else runs in development mode, which logs request and response bodies and doesn't require SSL to Postgres. |
+| `VERSION` | | `production` for production. Anything else runs in development mode, which logs request and response bodies (with secrets hidden) and doesn't require SSL to Postgres. |
 | `AUTOTLS` | | `enabled` to serve HTTPS with a Let's Encrypt certificate. |
 | `DOMAIN` | With `AUTOTLS` | The domain the certificate is for. |
 | `SECRET_KEY` | Yes | Signs account tokens. At least 20 characters. |
 | `REFRESH_KEY` | Yes | Signs refresh tokens. At least 20 characters. |
 | `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASS` | First run | Used to create the first admin account when there are no accounts. |
 | `TWILIO_AUTH_TOKEN`, `TWILIO_RESPONSE_WEBHOOK_URL` | For SMS | Twilio settings for text message alerts. |
+| `SMTP_HOST`, `SMTP_PORT` | | Mail server for alerts, such as an account being locked again and again. `SMTP_PORT` defaults to `587`, which must support STARTTLS. Without `SMTP_HOST`, alerts are only logged. |
+| `SMTP_USER`, `SMTP_PASSWORD` | | Mail server login. |
+| `SMTP_FROM` | | The address alerts come from. Defaults to `SMTP_USER`. |
+| `ALERT_EMAIL` | | Also gets every alert. |
 | `BAN_ALLOWLIST` | | IPs or CIDRs, separated by commas, that are never banned for probing (see below). |
 
 ## Running
@@ -96,8 +112,26 @@ Root's crontab:
 
 Each IP address can make 10 requests to `/account/login` and `/account/refresh` at once, then one
 every 6 seconds; anything more gets a 429. The IP comes from the connection, not
-`X-Forwarded-For`, so it can't be faked. A login for an email with no account takes as long as a
-wrong password, so the timing doesn't show which emails have accounts.
+`X-Forwarded-For`, so it can't be faked.
+
+Five wrong passwords in a row lock an account, admin accounts included, for 15 minutes. Each lock
+after that, without a successful login in between, is twice as long as the last (30 minutes, an
+hour, and so on), up to a day. When a lock runs out the account can log in again, and a successful
+login resets the count. An admin can still unlock an account early. Logins for the same account are
+checked one at a time, so guesses sent together can't all be checked before the lock lands.
+
+From the third lock in a row, each lock is logged as a warning and, if `SMTP_HOST` is set, emailed
+to the account and to `ALERT_EMAIL`.
+
+Every failed login, whether the email has no account, the password is wrong or the account is
+locked, answers `Invalid Credentials` after 2 seconds, so neither the answer nor the time it takes
+shows which emails have accounts or which accounts are locked.
+
+### Development logging
+
+In development mode, request and response bodies are logged with passwords, tokens and key values
+replaced by `[hidden]`, and the `Authorization` and `Cookie` headers hidden. Bodies that aren't JSON
+are left out.
 
 ### Timeouts
 

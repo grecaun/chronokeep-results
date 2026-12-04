@@ -244,6 +244,8 @@ func (p *Postgres) createTables() error {
 				"account_locked BOOL DEFAULT FALSE, " +
 				"account_token VARCHAR(1000) NOT NULL DEFAULT '', " +
 				"account_refresh_token VARCHAR(1000) NOT NULL DEFAULT '', " +
+				"account_locked_until BIGINT NOT NULL DEFAULT 0, " +
+				"account_lockouts INT NOT NULL DEFAULT 0, " +
 				"account_created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP, " +
 				"account_updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP," +
 				"account_deleted BOOL DEFAULT FALSE, " +
@@ -1157,6 +1159,29 @@ func (p *Postgres) updateTables(oldVersion, newVersion int) error {
 			{
 				name:  "AlterEventYearTable",
 				query: "ALTER TABLE event_year ADD COLUMN results_received_at TIMESTAMPTZ DEFAULT NULL;",
+			},
+		}
+		for _, q := range queries {
+			_, err := tx.Exec(
+				ctx,
+				q.query,
+			)
+			if err != nil {
+				tx.Rollback(ctx)
+				return fmt.Errorf("error updating from version %d to %d in query %s: %v", oldVersion, newVersion, q.name, err)
+			}
+		}
+	}
+	if oldVersion < 21 && newVersion >= 21 {
+		log.Info("Updating to database version 21.")
+		queries := []myQuery{
+			{
+				name:  "AddAccountLockedUntil",
+				query: "ALTER TABLE account ADD COLUMN account_locked_until BIGINT NOT NULL DEFAULT 0;",
+			},
+			{
+				name:  "AddAccountLockouts",
+				query: "ALTER TABLE account ADD COLUMN account_lockouts INT NOT NULL DEFAULT 0;",
 			},
 		}
 		for _, q := range queries {

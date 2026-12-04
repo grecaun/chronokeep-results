@@ -232,6 +232,7 @@ func TestTwilioEdgeCases(t *testing.T) {
 func TestSmsSubscriptionPhoneFormats(t *testing.T) {
 	variables, finalize := setupTests(t)
 	defer finalize(t)
+	turnOnTextSignUp(t)
 	e := echo.New()
 	h := Handler{}
 	h.Setup()

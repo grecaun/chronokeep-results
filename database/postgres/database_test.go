@@ -571,7 +571,8 @@ func TestUpgrade(t *testing.T) {
 		Password: testHashPassword("password"),
 	}
 	_, _ = db.AddAccount(*account1)
-	account1, err = db.GetAccount(account1.Email)
+	// The account table is still the old one, which GetAccount can't read, so get the ID straight from it.
+	err = db.db.QueryRow(context.Background(), "SELECT account_id FROM account WHERE account_email=$1;", account1.Email).Scan(&account1.Identifier)
 	if err != nil {
 		t.Fatalf("Error adding account: %v", err)
 	}

@@ -95,6 +95,20 @@ func GetConfig() (*Config, error) {
 
 	domain := os.Getenv("DOMAIN")
 
+	// Email for alerts, such as an account being locked again and again. Leave SMTP_HOST unset to only log them.
+	smtp_host := os.Getenv("SMTP_HOST")
+	smtp_port, err := strconv.Atoi(os.Getenv("SMTP_PORT"))
+	if err != nil || smtp_port <= 0 || smtp_port > 65535 {
+		smtp_port = 587
+	}
+	smtp_user := os.Getenv("SMTP_USER")
+	smtp_password := os.Getenv("SMTP_PASSWORD")
+	smtp_from := os.Getenv("SMTP_FROM")
+	if smtp_from == "" {
+		smtp_from = smtp_user
+	}
+	alert_email := os.Getenv("ALERT_EMAIL")
+
 	// IPs or CIDRs, separated by commas, that are never banned for probing (see handlers.ProbeBanner)
 	var banAllowlist []string
 	for _, entry := range strings.Split(os.Getenv("BAN_ALLOWLIST"), ",") {
@@ -119,6 +133,12 @@ func GetConfig() (*Config, error) {
 		AdminEmail:               admin_email,
 		AdminName:                admin_name,
 		AdminPass:                admin_pass,
+		SMTPHost:                 smtp_host,
+		SMTPPort:                 smtp_port,
+		SMTPUser:                 smtp_user,
+		SMTPPassword:             smtp_password,
+		SMTPFrom:                 smtp_from,
+		AlertEmail:               alert_email,
 		Domain:                   domain,
 		TwilioAuthToken:          twilio_auth_token,
 		TwilioResponseWebhookURL: twilio_response_webhook_url,
@@ -143,6 +163,12 @@ type Config struct {
 	AdminEmail               string
 	AdminName                string
 	AdminPass                string
+	SMTPHost                 string
+	SMTPPort                 int
+	SMTPUser                 string
+	SMTPPassword             string
+	SMTPFrom                 string
+	AlertEmail               string
 	Domain                   string
 	TwilioAuthToken          string
 	TwilioResponseWebhookURL string

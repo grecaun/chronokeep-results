@@ -64,11 +64,12 @@ func (h Handler) Bind(group *echo.Group) {
 	group.POST("/account/login", h.Login, limiter)
 	group.POST("/account/refresh", h.Refresh, limiter)
 	// Blocked/banned emails/phone numbers
-	group.POST("/blocked/phones/add", h.AddBannedPhone)
+	blockedLimiter := rateLimiter("Too Many Requests")
+	group.POST("/blocked/phones/add", h.AddBannedPhone, blockedLimiter)
 	group.GET("/blocked/phones/get", h.GetBannedPhones)
-	group.POST("/blocked/emails/add", h.AddBannedEmail)
+	group.POST("/blocked/emails/add", h.AddBannedEmail, blockedLimiter)
 	group.GET("/blocked/emails/get", h.GetBannedEmails)
-	group.POST("/blocked/emails/unblock", h.RemoveBannedEmail)
+	group.POST("/blocked/emails/unblock", h.RemoveBannedEmail, blockedLimiter)
 	// SMS Subscriptions
 	group.POST("/sms", h.GetSmsSubscriptions)
 	group.POST("/sms/add", h.AddSmsSubscription)

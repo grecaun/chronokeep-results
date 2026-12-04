@@ -20,8 +20,15 @@ package handlers
 
 import (
 	"chronokeep/results/types"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"fmt"
 	"net/http"
+	"strconv"
+	"strings"
+	"time"
 
 	"github.com/labstack/echo/v5"
 )
@@ -69,7 +76,7 @@ func requireWriteKey(c *echo.Context) (bool, error) {
 		return false, getAPIError(c, http.StatusUnauthorized, "Host Not Allowed", nil)
 	}
 	if mkey.Key.Type != "write" && mkey.Key.Type != "delete" {
-		return false, getAPIError(c, http.StatusUnauthorized, "Key Not Allowed", errors.New("read key not allowed to get blocked list"))
+		return false, getAPIError(c, http.StatusUnauthorized, "Key Not Allowed", errors.New("read key not allowed"))
 	}
 	return true, nil
 }
@@ -141,7 +148,9 @@ func (h Handler) AddBannedEmail(c *echo.Context) error {
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Adding Email", err)
 	}
-	return c.NoContent(http.StatusOK)
+	return c.JSON(http.StatusOK, types.AddBannedEmailResponse{
+		Token: resubscribeToken(request.Email, time.Now().Add(resubscribeWindow).Unix()),
+	})
 }
 
 func (h Handler) GetBannedEmails(c *echo.Context) error {
@@ -164,7 +173,6 @@ func (h Handler) RemoveBannedEmail(c *echo.Context) error {
 	if c.Request().Method != http.MethodPost {
 		return getAPIError(c, http.StatusBadRequest, "Invalid Method", nil)
 	}
-	// No need for keys for any of these calls
 	var request types.ModifyBannedEmailRequest
 	if err := c.Bind(&request); err != nil {
 		return getAPIError(c, http.StatusBadRequest, "Invalid Request Body", err)
@@ -173,10 +181,43 @@ func (h Handler) RemoveBannedEmail(c *echo.Context) error {
 	if err != nil {
 		return getAPIError(c, http.StatusBadRequest, "Invalid Email Field", nil)
 	}
+	// Only the person who just unsubscribed, or a write key, can put an email back on the list.
+	if !validResubscribeToken(request.Email, request.Token, time.Now()) {
+		if c.Request().Header.Get("Authorization") == "" {
+			return getAPIError(c, http.StatusUnauthorized, "Resubscribe Link Expired", nil)
+		}
+		if ok, err := requireWriteKey(c); !ok {
+			return err
+		}
+	}
 	err = database.UnblockEmail(request.Email)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Unblocking Email", err)
 	}
 	return c.NoContent(http.StatusOK)
+}
+
+// resubscribeWindow is how long the link to undo an unsubscribe works.
+const resubscribeWindow = time.Hour * 24
+
+// resubscribeToken signs an email address and when the token expires, in Unix seconds, so only someone
+// who just unsubscribed the address can take it off the blocked list again.
+func resubscribeToken(email string, expires int64) string {
+	mac := hmac.New(sha256.New, []byte(config.SecretKey))
+	fmt.Fprintf(mac, "resubscribe:%v:%v", strings.ToLower(email), expires)
+	return fmt.Sprintf("%v.%v", expires, hex.EncodeToString(mac.Sum(nil)))
+}
+
+// validResubscribeToken checks that a token was made for the email and hasn't expired.
+func validResubscribeToken(email, token string, now time.Time) bool {
+	expiresText, _, ok := strings.Cut(token, ".")
+	if !ok {
+		return false
+	}
+	expires, err := strconv.ParseInt(expiresText, 10, 64)
+	if err != nil || expires < now.Unix() {
+		return false
+	}
+	return hmac.Equal([]byte(token), []byte(resubscribeToken(email, expires)))
 }
 

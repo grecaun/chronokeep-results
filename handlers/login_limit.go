@@ -38,8 +38,14 @@ const (
 // loginRateLimiter limits how often each IP address can try to log in or refresh a token. Each
 // login with a real email costs about a second of bcrypt work, so without a limit a stream of
 // guesses could tie up the server, and many guesses could be sent at once before an account locks.
-// The IP comes from the connection itself (Echo's default), not X-Forwarded-For, so it can't be faked.
 func loginRateLimiter() echo.MiddlewareFunc {
+	return rateLimiter("Too Many Login Attempts")
+}
+
+// rateLimiter limits how often each IP address can use the routes it's added to, to loginBurst at once
+// and then loginRate each second. Each call has its own count. The IP comes from the connection itself
+// (Echo's default), not X-Forwarded-For, so it can't be faked.
+func rateLimiter(message string) echo.MiddlewareFunc {
 	return middleware.RateLimiterWithConfig(middleware.RateLimiterConfig{
 		Store: middleware.NewRateLimiterMemoryStoreWithConfig(middleware.RateLimiterMemoryStoreConfig{
 			Rate:      loginRate,
@@ -47,7 +53,7 @@ func loginRateLimiter() echo.MiddlewareFunc {
 			ExpiresIn: 10 * time.Minute,
 		}),
 		DenyHandler: func(c *echo.Context, identifier string, err error) error {
-			return getAPIError(c, http.StatusTooManyRequests, "Too Many Login Attempts", err)
+			return getAPIError(c, http.StatusTooManyRequests, message, err)
 		},
 	})
 }

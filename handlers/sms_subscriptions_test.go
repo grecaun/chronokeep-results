@@ -255,6 +255,7 @@ func TestAddSmsSubscription(t *testing.T) {
 	// POST, /sms/add
 	variables, finalize := setupTests(t)
 	defer finalize(t)
+	turnOnTextSignUp(t)
 	e := echo.New()
 	h := Handler{}
 	thisYear := fmt.Sprintf("%d", time.Now().Year())
@@ -551,6 +552,7 @@ func TestRemoveSmsSubscription(t *testing.T) {
 	// POST, /sms/remove
 	variables, finalize := setupTests(t)
 	defer finalize(t)
+	turnOnTextSignUp(t)
 	e := echo.New()
 	h := Handler{}
 	body, err := json.Marshal(types.RemoveSmsSubscriptionRequest{
@@ -721,6 +723,54 @@ func TestRemoveSmsSubscription(t *testing.T) {
 		if assert.NoError(t, err) {
 			assert.Equal(t, 0, len(subs))
 		}
+	}
+}
+
+// turnOnTextSignUp turns text sign-up on for a test, so the sign-up code is still tested while it's off.
+func turnOnTextSignUp(t *testing.T) {
+	textSignUpOn = true
+	t.Cleanup(func() {
+		textSignUpOn = false
+	})
+}
+
+func TestSmsSubscriptionTurnedOff(t *testing.T) {
+	variables, finalize := setupTests(t)
+	defer finalize(t)
+	e := echo.New()
+	h := Handler{}
+	auth := "Bearer " + variables.knownValues["delete2"]
+	bib := "1024"
+	t.Log("Testing sign-up while text alerts are off.")
+	body, err := json.Marshal(types.AddSmsSubscriptionRequest{
+		Slug:  "event2",
+		Bib:   &bib,
+		Phone: "5551234567",
+	})
+	if err != nil {
+		t.Fatalf("Error encoding request body into json object: %v", err)
+	}
+	request := httptest.NewRequest(http.MethodPost, "/sms/add", strings.NewReader(string(body)))
+	request.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+	request.Header.Set(echo.HeaderAuthorization, auth)
+	response := httptest.NewRecorder()
+	if assert.NoError(t, h.AddSmsSubscription(e.NewContext(request, response))) {
+		assert.Equal(t, http.StatusServiceUnavailable, response.Code)
+	}
+	t.Log("Testing removal while text alerts are off.")
+	body, err = json.Marshal(types.RemoveSmsSubscriptionRequest{
+		Slug:  "event2",
+		Phone: "5551234567",
+	})
+	if err != nil {
+		t.Fatalf("Error encoding request body into json object: %v", err)
+	}
+	request = httptest.NewRequest(http.MethodPost, "/sms/remove", strings.NewReader(string(body)))
+	request.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+	request.Header.Set(echo.HeaderAuthorization, auth)
+	response = httptest.NewRecorder()
+	if assert.NoError(t, h.RemoveSmsSubscription(e.NewContext(request, response))) {
+		assert.Equal(t, http.StatusServiceUnavailable, response.Code)
 	}
 }
 

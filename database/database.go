@@ -28,7 +28,7 @@ const (
 	MaxOpenConnections    = 20
 	MaxIdleConnections    = 20
 	MaxConnectionLifetime = time.Minute * 5
-	CurrentVersion        = 20
+	CurrentVersion        = 21
 	MaxLoginAttempts      = 4
 )
 
