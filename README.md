@@ -123,6 +123,11 @@ On the server the program lives in `/chronokeep/results/` and runs as the
 `update.sh` installs the latest GitHub release there and restarts the service. Releases only
 contain the program and `version.txt`.
 
+`deploy/` holds what the server needs besides the program: `update.sh` and `zip-logs.sh` (which
+archives the previous month's logs), copied to `/chronokeep/results/` as they are, the service file, the
+nginx site, and an example of the `run.sh` it starts, with
+placeholders for its secrets, since the real one is never committed.
+
 Root's crontab:
 
 - runs `update.sh` every hour,
