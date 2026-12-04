@@ -1,11 +1,8 @@
 package util
 
 import (
-	"net/http/httptest"
 	"testing"
-	"time"
 
-	"github.com/golang-jwt/jwt/v5"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -23,7 +20,8 @@ func setBaseEnv(t *testing.T) {
 	t.Setenv("VERSION", "")
 	t.Setenv("AUTOTLS", "")
 	t.Setenv("SECRET_KEY", testSecret)
-	t.Setenv("REFRESH_KEY", testSecret+"-refresh")
+	t.Setenv("ACCOUNTS_URL", "http://127.0.0.1:8114")
+	t.Setenv("INTERNAL_KEY", testSecret+"-internal")
 }
 
 func TestGetConfigDefaults(t *testing.T) {
@@ -91,8 +89,9 @@ func TestGetConfigRequiredValues(t *testing.T) {
 		"negative db port": func() { t.Setenv("DB_PORT", "-1") },
 		"no secret":        func() { t.Setenv("SECRET_KEY", "") },
 		"short secret":     func() { t.Setenv("SECRET_KEY", "short") },
-		"no refresh":       func() { t.Setenv("REFRESH_KEY", "") },
-		"short refresh":    func() { t.Setenv("REFRESH_KEY", "short") },
+		"no accounts url":  func() { t.Setenv("ACCOUNTS_URL", "") },
+		"no internal key":  func() { t.Setenv("INTERNAL_KEY", "") },
+		"short internal":   func() { t.Setenv("INTERNAL_KEY", "short") },
 	} {
 		setBaseEnv(t)
 		mod()
@@ -101,49 +100,3 @@ func TestGetConfigRequiredValues(t *testing.T) {
 	}
 }
 
-func signToken(t *testing.T, claims jwt.MapClaims, key string) string {
-	token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(key))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return token
-}
-
-func TestGetTokenAndEmail(t *testing.T) {
-	t.Setenv("SECRET_KEY", testSecret)
-	token := signToken(t, jwt.MapClaims{"email": "j@test.com", "exp": time.Now().Add(time.Hour).Unix()}, testSecret)
-	req := httptest.NewRequest("GET", "/", nil)
-	req.Header.Set("Authorization", "Bearer "+token)
-	// This used to panic dereferencing a nil email pointer.
-	var tok, email *string
-	var err error
-	assert.NotPanics(t, func() {
-		tok, email, err = GetTokenAndEmail(req)
-	})
-	if assert.NoError(t, err) && assert.NotNil(t, email) && assert.NotNil(t, tok) {
-		assert.Equal(t, "j@test.com", *email)
-		assert.Equal(t, token, *tok)
-	}
-}
-
-func TestGetTokenAndEmailErrors(t *testing.T) {
-	t.Setenv("SECRET_KEY", testSecret)
-	cases := map[string]string{
-		"no header":       "",
-		"no bearer":       "token",
-		"too many parts":  "Bearer a b",
-		"garbage token":   "Bearer garbage",
-		"wrong key":       "Bearer " + signToken(t, jwt.MapClaims{"email": "j@test.com"}, "another-secret-key-that-is-long"),
-		"expired":         "Bearer " + signToken(t, jwt.MapClaims{"email": "j@test.com", "exp": time.Now().Add(-time.Hour).Unix()}, testSecret),
-		"no email claim":  "Bearer " + signToken(t, jwt.MapClaims{"exp": time.Now().Add(time.Hour).Unix()}, testSecret),
-		"non-string mail": "Bearer " + signToken(t, jwt.MapClaims{"email": 5}, testSecret),
-	}
-	for name, header := range cases {
-		req := httptest.NewRequest("GET", "/", nil)
-		if header != "" {
-			req.Header.Set("Authorization", header)
-		}
-		_, _, err := GetTokenAndEmail(req)
-		assert.Error(t, err, name)
-	}
-}

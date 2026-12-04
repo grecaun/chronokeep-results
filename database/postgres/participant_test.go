@@ -40,7 +40,6 @@ func setupParticipantTests() {
 				Name:     "John Smith",
 				Email:    "j@test.com",
 				Type:     "admin",
-				Password: testHashPassword("password"),
 			},
 		}
 	}

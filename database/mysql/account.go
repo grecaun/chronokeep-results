@@ -14,12 +14,11 @@ GNU Affero General Public License for more details.
 
 You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
+*/
 
 package mysql
 
 import (
-	"chronokeep/results/database"
 	"chronokeep/results/types"
 	"context"
 	"database/sql"
@@ -28,7 +27,7 @@ import (
 	"time"
 )
 
-func (m *MySQL) getAccountInternal(email, key *string, id *int64) (*types.Account, error) {
+func (m *MySQL) getAccountInternal(email, key *string, id, authID *int64) (*types.Account, error) {
 	db, err := m.GetDB()
 	if err != nil {
 		return nil, err
@@ -39,26 +38,30 @@ func (m *MySQL) getAccountInternal(email, key *string, id *int64) (*types.Accoun
 	if email != nil {
 		res, err = db.QueryContext(
 			ctx,
-			"SELECT account_id, account_name, account_email, account_type, account_password, account_locked, "+
-				"account_wrong_pass, account_token, account_refresh_token, account_locked_until, account_lockouts FROM account WHERE account_deleted=FALSE "+
+			"SELECT account_id, account_name, account_email, account_type, COALESCE(account_auth_id, 0) FROM account WHERE account_deleted=FALSE "+
 				"AND account_email=?;",
 			email,
 		)
 	} else if key != nil {
 		res, err = db.QueryContext(
 			ctx,
-			"SELECT account_id, account_name, account_email, account_type, account_password, account_locked, "+
-				"account_wrong_pass, account_token, account_refresh_token, account_locked_until, account_lockouts FROM account NATURAL JOIN api_key WHERE "+
+			"SELECT account_id, account_name, account_email, account_type, COALESCE(account_auth_id, 0) FROM account NATURAL JOIN api_key WHERE "+
 				"account_deleted=FALSE AND key_deleted=FALSE AND key_value=?;",
 			key,
 		)
 	} else if id != nil {
 		res, err = db.QueryContext(
 			ctx,
-			"SELECT account_id, account_name, account_email, account_type, account_password, account_locked, "+
-				"account_wrong_pass, account_token, account_refresh_token, account_locked_until, account_lockouts FROM account WHERE account_deleted=FALSE "+
+			"SELECT account_id, account_name, account_email, account_type, COALESCE(account_auth_id, 0) FROM account WHERE account_deleted=FALSE "+
 				"AND account_id=?;",
 			id,
+		)
+	} else if authID != nil {
+		res, err = db.QueryContext(
+			ctx,
+			"SELECT account_id, account_name, account_email, account_type, COALESCE(account_auth_id, 0) FROM account WHERE account_deleted=FALSE "+
+				"AND account_auth_id=?;",
+			authID,
 		)
 	} else {
 		return nil, errors.New("no valid identifying value provided to internal method")
@@ -74,18 +77,11 @@ func (m *MySQL) getAccountInternal(email, key *string, id *int64) (*types.Accoun
 			&outAccount.Name,
 			&outAccount.Email,
 			&outAccount.Type,
-			&outAccount.Password,
-			&outAccount.Locked,
-			&outAccount.WrongPassAttempts,
-			&outAccount.Token,
-			&outAccount.RefreshToken,
-			&outAccount.LockedUntil,
-			&outAccount.Lockouts,
+			&outAccount.AuthIdentifier,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("error getting account information: %v", err)
 		}
-		outAccount.CheckLock(time.Now())
 	} else {
 		return nil, nil
 	}
@@ -102,8 +98,7 @@ func (m *MySQL) GetLinkedAccounts(email string) ([]types.Account, error) {
 	defer cancelfunc()
 	res, err := db.QueryContext(
 		ctx,
-		"SELECT a.account_id, a.account_name, a.account_email, a.account_type, a.account_password, a.account_locked, "+
-			"a.account_wrong_pass, a.account_token, a.account_refresh_token, a.account_locked_until, a.account_lockouts FROM account a JOIN linked_accounts l ON "+
+		"SELECT a.account_id, a.account_name, a.account_email, a.account_type, COALESCE(a.account_auth_id, 0) FROM account a JOIN linked_accounts l ON "+
 			"a.account_id = l.sub_account_id JOIN account b ON l.main_account_id=b.account_id WHERE b.account_email=? "+
 			"AND a.account_deleted=FALSE AND b.account_deleted=FALSE;",
 		email,
@@ -120,18 +115,11 @@ func (m *MySQL) GetLinkedAccounts(email string) ([]types.Account, error) {
 			&account.Name,
 			&account.Email,
 			&account.Type,
-			&account.Password,
-			&account.Locked,
-			&account.WrongPassAttempts,
-			&account.Token,
-			&account.RefreshToken,
-			&account.LockedUntil,
-			&account.Lockouts,
+			&account.AuthIdentifier,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("error getting account information: %v", err)
 		}
-		account.CheckLock(time.Now())
 		outAccounts = append(outAccounts, account)
 	}
 	return outAccounts, nil
@@ -196,17 +184,22 @@ func (m *MySQL) UnlinkAccounts(main types.Account, sub types.Account) error {
 
 // GetAccount Gets an account based on the email address provided.
 func (m *MySQL) GetAccount(email string) (*types.Account, error) {
-	return m.getAccountInternal(&email, nil, nil)
+	return m.getAccountInternal(&email, nil, nil, nil)
 }
 
 // GetAccountByKey Gets an account based upon an API key provided.
 func (m *MySQL) GetAccountByKey(key string) (*types.Account, error) {
-	return m.getAccountInternal(nil, &key, nil)
+	return m.getAccountInternal(nil, &key, nil, nil)
 }
 
 // GetAccoutByID Gets an account based upon the Account ID.
 func (m *MySQL) GetAccountByID(id int64) (*types.Account, error) {
-	return m.getAccountInternal(nil, nil, &id)
+	return m.getAccountInternal(nil, nil, &id, nil)
+}
+
+// GetAccountByAuthID Gets an account based upon its id in the accounts API.
+func (m *MySQL) GetAccountByAuthID(id int64) (*types.Account, error) {
+	return m.getAccountInternal(nil, nil, nil, &id)
 }
 
 // GetAccounts Get all accounts that have not been deleted.
@@ -219,8 +212,7 @@ func (m *MySQL) GetAccounts() ([]types.Account, error) {
 	defer cancelfunc()
 	res, err := db.QueryContext(
 		ctx,
-		"SELECT account_id, account_name, account_email, account_type, account_password, account_locked, "+
-			"account_wrong_pass, account_token, account_refresh_token, account_locked_until, account_lockouts FROM account WHERE account_deleted=FALSE;",
+		"SELECT account_id, account_name, account_email, account_type, COALESCE(account_auth_id, 0) FROM account WHERE account_deleted=FALSE;",
 	)
 	if err != nil {
 		return nil, fmt.Errorf("error retrieving accounts: %v", err)
@@ -234,28 +226,22 @@ func (m *MySQL) GetAccounts() ([]types.Account, error) {
 			&account.Name,
 			&account.Email,
 			&account.Type,
-			&account.Password,
-			&account.Locked,
-			&account.WrongPassAttempts,
-			&account.Token,
-			&account.RefreshToken,
-			&account.LockedUntil,
-			&account.Lockouts,
+			&account.AuthIdentifier,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("error getting account information: %v", err)
 		}
-		account.CheckLock(time.Now())
 		outAccounts = append(outAccounts, account)
 	}
 	return outAccounts, nil
 }
 
-// AddAccount Adds an account to the database.
+// AddAccount Adds an account to the database. Passwords are kept by the accounts API, so the
+// password column is left empty.
 func (m *MySQL) AddAccount(account types.Account) (*types.Account, error) {
-	// Check if password has been hashed.
-	if !account.PasswordIsHashed() {
-		return nil, errors.New("password not hashed")
+	var authID *int64
+	if account.AuthIdentifier != 0 {
+		authID = &account.AuthIdentifier
 	}
 	db, err := m.GetDB()
 	if err != nil {
@@ -265,11 +251,11 @@ func (m *MySQL) AddAccount(account types.Account) (*types.Account, error) {
 	defer cancelfunc()
 	res, err := db.ExecContext(
 		ctx,
-		"INSERT INTO account(account_name, account_email, account_type, account_password) VALUES (?, ?, ?, ?)",
+		"INSERT INTO account(account_name, account_email, account_type, account_password, account_auth_id) VALUES (?, ?, ?, '', ?)",
 		account.Name,
 		account.Email,
 		account.Type,
-		account.Password,
+		authID,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("unable to add account: %v", err)
@@ -279,10 +265,11 @@ func (m *MySQL) AddAccount(account types.Account) (*types.Account, error) {
 		return nil, fmt.Errorf("unable to determine ID for account: %v", err)
 	}
 	return &types.Account{
-		Identifier: id,
-		Name:       account.Name,
-		Email:      account.Email,
-		Type:       account.Type,
+		Identifier:     id,
+		Name:           account.Name,
+		Email:          account.Email,
+		Type:           account.Type,
+		AuthIdentifier: account.AuthIdentifier,
 	}, nil
 }
 
@@ -396,8 +383,12 @@ func (m *MySQL) GetDeletedAccount(email string) (*types.Account, error) {
 	return &outAccount, nil
 }
 
-// UpdateAccount Updates account information in the database.
+// UpdateAccount Updates an account's name, email, type and accounts API id, found by its id.
 func (m *MySQL) UpdateAccount(account types.Account) error {
+	var authID *int64
+	if account.AuthIdentifier != 0 {
+		authID = &account.AuthIdentifier
+	}
 	db, err := m.GetDB()
 	if err != nil {
 		return err
@@ -406,10 +397,12 @@ func (m *MySQL) UpdateAccount(account types.Account) error {
 	defer cancelfunc()
 	res, err := db.ExecContext(
 		ctx,
-		"UPDATE account SET account_name=?, account_type=? WHERE account_deleted=FALSE AND account_email=?",
+		"UPDATE account SET account_name=?, account_email=?, account_type=?, account_auth_id=? WHERE account_deleted=FALSE AND account_id=?",
 		account.Name,
-		account.Type,
 		account.Email,
+		account.Type,
+		authID,
+		account.Identifier,
 	)
 	if err != nil {
 		return fmt.Errorf("error updating account: %v", err)
@@ -423,197 +416,3 @@ func (m *MySQL) UpdateAccount(account types.Account) error {
 	}
 	return nil
 }
-
-// ChangePassword Updates a user's password. It can also force a logout of the user. Only checks first value in the logout array if values are specified.
-func (m *MySQL) ChangePassword(email, newPassword string, logout ...bool) error {
-	db, err := m.GetDB()
-	if err != nil {
-		return err
-	}
-	ctx, cancelfunc := context.WithTimeout(context.Background(), time.Second*5)
-	defer cancelfunc()
-	stmt := "UPDATE account SET account_password=? WHERE account_email=?;"
-	if len(logout) > 0 && logout[0] {
-		stmt = "UPDATE account SET account_password=?, account_token='', account_refresh_token='' WHERE account_email=?;"
-	}
-	res, err := db.ExecContext(
-		ctx,
-		stmt,
-		newPassword,
-		email,
-	)
-	if err != nil {
-		return fmt.Errorf("error changing password: %v", err)
-	}
-	rows, err := res.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("error checking rows affected on password change: %v", err)
-	}
-	if rows != 1 {
-		return fmt.Errorf("error changing password, rows affected: %v", rows)
-	}
-	return nil
-}
-
-// UpdateTokens Updates a user's tokens.
-func (m *MySQL) UpdateTokens(account types.Account) error {
-	db, err := m.GetDB()
-	if err != nil {
-		return err
-	}
-	ctx, cancelfunc := context.WithTimeout(context.Background(), time.Second*5)
-	defer cancelfunc()
-	res, err := db.ExecContext(
-		ctx,
-		"UPDATE account SET account_token=?, account_refresh_token=? WHERE account_email=?;",
-		account.Token,
-		account.RefreshToken,
-		account.Email,
-	)
-	if err != nil {
-		return fmt.Errorf("error updating tokens: %v", err)
-	}
-	rows, err := res.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("error checking rows affected on token update: %v", err)
-	}
-	if rows != 1 {
-		return fmt.Errorf("error updating tokens, rows affected: %v", rows)
-	}
-	return nil
-}
-
-// ChangeEmail Updates an account email. Also forces a logout of the impacted account.
-func (m *MySQL) ChangeEmail(oldEmail, newEmail string) error {
-	db, err := m.GetDB()
-	if err != nil {
-		return err
-	}
-	ctx, cancelfunc := context.WithTimeout(context.Background(), time.Second*5)
-	defer cancelfunc()
-	res, err := db.ExecContext(
-		ctx,
-		"UPDATE account SET account_email=?, account_token='', account_refresh_token='' WHERE account_email=?;",
-		newEmail,
-		oldEmail,
-	)
-	if err != nil {
-		return fmt.Errorf("error updating account email: %v", err)
-	}
-	rows, err := res.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("error checking rows affected on email change: %v", err)
-	}
-	if rows != 1 {
-		return fmt.Errorf("error changing email, rows affected: %v", rows)
-	}
-	return nil
-}
-
-// InvalidPassword Increments/locks an account due to an invalid password.
-func (m *MySQL) InvalidPassword(account types.Account) error {
-	db, err := m.GetDB()
-	if err != nil {
-		return err
-	}
-	ctx, cancelfunc := context.WithTimeout(context.Background(), time.Second*5)
-	defer cancelfunc()
-	pAcc, err := m.GetAccount(account.Email)
-	if err != nil {
-		return fmt.Errorf("error trying to retrieve account: %v", err)
-	}
-	if pAcc == nil {
-		return errors.New("account not found")
-	}
-	// Work out the new lock state from the account as read, which has already unlocked it if its lock ran
-	// out, then store all of it.
-	database.FailedLogin(pAcc, time.Now())
-	stmt := "UPDATE account SET account_locked=?, account_wrong_pass=?, account_locked_until=?, " +
-		"account_lockouts=? WHERE account_email=?;"
-	if pAcc.Locked {
-		stmt = "UPDATE account SET account_locked=?, account_wrong_pass=?, account_locked_until=?, " +
-			"account_lockouts=?, account_token='', account_refresh_token='' WHERE account_email=?;"
-	}
-	res, err := db.ExecContext(
-		ctx,
-		stmt,
-		pAcc.Locked,
-		pAcc.WrongPassAttempts,
-		pAcc.LockedUntil,
-		pAcc.Lockouts,
-		account.Email,
-	)
-	if err != nil {
-		return fmt.Errorf("error updating invalid password information: %v", err)
-	}
-	rows, err := res.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("error checking rows affected on invalid password information update: %v", err)
-	}
-	if rows != 1 {
-		return fmt.Errorf("error updating invalid password information, rows affected: %v", rows)
-	}
-	return nil
-}
-
-// ValidPassword Resets the incorrect password on an account.
-func (m *MySQL) ValidPassword(account types.Account) error {
-	db, err := m.GetDB()
-	if err != nil {
-		return err
-	}
-	acc, err := m.GetAccount(account.Email)
-	if err != nil {
-		return fmt.Errorf("error retrieving account to check locked status: %v", err)
-	}
-	if acc.Locked {
-		return errors.New("account locked")
-	}
-	ctx, cancelfunc := context.WithTimeout(context.Background(), time.Second*5)
-	defer cancelfunc()
-	res, err := db.ExecContext(
-		ctx,
-		"UPDATE account SET account_wrong_pass=0, account_locked=FALSE, account_locked_until=0, "+
-			"account_lockouts=0 WHERE account_email=?;",
-		account.Email,
-	)
-	if err != nil {
-		return fmt.Errorf("error updating valid password information: %v", err)
-	}
-	_, err = res.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("error checking rows affected on valid password information update: %v", err)
-	}
-	return nil
-}
-
-// UnlockAccount Unlocks an account that's been locked.
-func (m *MySQL) UnlockAccount(account types.Account) error {
-	db, err := m.GetDB()
-	if err != nil {
-		return err
-	}
-	ctx, cancelfunc := context.WithTimeout(context.Background(), time.Second*5)
-	defer cancelfunc()
-	if !account.Locked {
-		return errors.New("account not locked")
-	}
-	res, err := db.ExecContext(
-		ctx,
-		"UPDATE account SET account_wrong_pass=0, account_locked=FALSE, account_locked_until=0, "+
-			"account_lockouts=0 WHERE account_email=?;",
-		account.Email,
-	)
-	if err != nil {
-		return fmt.Errorf("error unlocking account: %v", err)
-	}
-	rows, err := res.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("error checking rows affected on account unlock: %v", err)
-	}
-	if rows != 1 {
-		return fmt.Errorf("error unlocking account, rows affected: %v", rows)
-	}
-	return nil
-}
-

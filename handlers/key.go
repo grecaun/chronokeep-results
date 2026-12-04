@@ -38,9 +38,6 @@ func (h Handler) GetKeys(c *echo.Context) error {
 	if err != nil {
 		return getAPIError(c, http.StatusUnauthorized, "Unauthorized Token", err)
 	}
-	if account.Locked {
-		return getAPIError(c, http.StatusUnauthorized, "Unauthorized", errors.New("account locked"))
-	}
 	if account.Type != "admin" && request.Email != nil && account.Email != *request.Email {
 		return getAPIError(c, http.StatusUnauthorized, "Unauthorized", errors.New("not admin / ownership error"))
 	}
@@ -74,9 +71,6 @@ func (h Handler) AddKey(c *echo.Context) error {
 	account, err := verifyToken(c.Request())
 	if err != nil {
 		return getAPIError(c, http.StatusUnauthorized, "Unauthorized Token", err)
-	}
-	if account.Locked {
-		return getAPIError(c, http.StatusUnauthorized, "Unauthorized", errors.New("account locked"))
 	}
 	// Validating key.
 	if err := request.Key.Validate(h.validate); err != nil {
@@ -137,9 +131,6 @@ func (h Handler) DeleteKey(c *echo.Context) error {
 	if err != nil {
 		return getAPIError(c, http.StatusUnauthorized, "Unauthorized Token", err)
 	}
-	if account.Locked {
-		return getAPIError(c, http.StatusUnauthorized, "Unauthorized", errors.New("account locked"))
-	}
 	if len(request.Key) < 1 {
 		return getAPIError(c, http.StatusBadRequest, "Bad Request", errors.New("no key specified"))
 	}
@@ -170,9 +161,6 @@ func (h Handler) UpdateKey(c *echo.Context) error {
 	account, err := verifyToken(c.Request())
 	if err != nil {
 		return getAPIError(c, http.StatusUnauthorized, "Unauthorized Token", err)
-	}
-	if account.Locked {
-		return getAPIError(c, http.StatusUnauthorized, "Unauthorized", errors.New("account locked"))
 	}
 	if err := request.Key.Validate(h.validate); err != nil {
 		return getAPIError(c, http.StatusBadRequest, "Invalid Field(s)", err)

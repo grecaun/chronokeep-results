@@ -105,9 +105,6 @@ func (h Handler) RemoveBannedPhone(c *echo.Context) error {
 	if account == nil {
 		return getAPIError(c, http.StatusNotFound, "Account Not Found", nil)
 	}
-	if account.Locked {
-		return getAPIError(c, http.StatusUnauthorized, "Unauthorized", errors.New("account locked"))
-	}
 	if account.Type != "admin" {
 		return getAPIError(c, http.StatusUnauthorized, "Unauthorized", errors.New("not admin"))
 	}

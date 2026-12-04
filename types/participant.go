@@ -41,6 +41,9 @@ type Participant struct {
 	Mobile      string `json:"mobile"`
 	Apparel     string `json:"apparel"`
 	UpdatedAt   int64  `json:"updated_at"`
+	// Duplicate marks an entry saved with a bib someone else already had, or a second copy made
+	// when someone was added again with a different bib. It's the later of the two entries.
+	Duplicate bool `json:"duplicate_bib"`
 }
 
 // ResultParticipant Describes the information we want publicly available.
@@ -82,7 +85,8 @@ func (one *Participant) Equals(two *Participant) bool {
 		one.SMSEnabled == two.SMSEnabled &&
 		one.Mobile == two.Mobile &&
 		one.Apparel == two.Apparel &&
-		one.UpdatedAt == two.UpdatedAt
+		one.UpdatedAt == two.UpdatedAt &&
+		one.Duplicate == two.Duplicate
 }
 
 func (one *Participant) TestEquals(two *Participant) bool {
@@ -101,6 +105,13 @@ func (one *Participant) TestEquals(two *Participant) bool {
 
 func (p *Participant) AnonyInt() int {
 	if p.Anonymous {
+		return 1
+	}
+	return 0
+}
+
+func (p *Participant) DuplicateInt() int {
+	if p.Duplicate {
 		return 1
 	}
 	return 0

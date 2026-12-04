@@ -28,8 +28,7 @@ const (
 	MaxOpenConnections    = 20
 	MaxIdleConnections    = 20
 	MaxConnectionLifetime = time.Minute * 5
-	CurrentVersion        = 21
-	MaxLoginAttempts      = 4
+	CurrentVersion        = 23
 )
 
 
@@ -41,6 +40,7 @@ type Database interface {
 	GetAccount(email string) (*types.Account, error)
 	GetAccountByKey(key string) (*types.Account, error)
 	GetAccountByID(id int64) (*types.Account, error)
+	GetAccountByAuthID(id int64) (*types.Account, error)
 	GetAccounts() ([]types.Account, error)
 	GetLinkedAccounts(email string) ([]types.Account, error)
 	LinkAccounts(main types.Account, sub types.Account) error
@@ -50,12 +50,6 @@ type Database interface {
 	ResurrectAccount(email string) error
 	GetDeletedAccount(email string) (*types.Account, error)
 	UpdateAccount(account types.Account) error
-	ChangePassword(email, newPassword string, logout ...bool) error
-	ChangeEmail(oldEmail, newEmail string) error
-	InvalidPassword(account types.Account) error
-	ValidPassword(account types.Account) error
-	UnlockAccount(account types.Account) error
-	UpdateTokens(account types.Account) error
 	// Call Record Functions
 	GetAccountCallRecords(email string) ([]types.CallRecord, error)
 	GetCallRecord(email string, inTime int64) (*types.CallRecord, error)

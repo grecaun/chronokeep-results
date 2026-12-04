@@ -333,14 +333,12 @@ func TestRemoveBannedPhone(t *testing.T) {
 	}
 	// Test expired token
 	t.Log("Testing expired token.")
-	token, refresh, err := createExpiredTokens(variables.accounts[0].Email)
+	token, _, err = createExpiredTokens(variables.accounts[0].Email)
 	if err != nil {
 		t.Fatalf("Error creating test tokens: %v", err)
 	}
 	account := variables.accounts[0]
-	account.Token = *token
-	account.RefreshToken = *refresh
-	err = database.UpdateTokens(account)
+	err = setToken(account, *token)
 	if err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}
@@ -369,14 +367,12 @@ func TestRemoveBannedPhone(t *testing.T) {
 	// Test locked account
 	lockAccount(t, variables.accounts[0].Email, e, h)
 	t.Log("Testing locked account.")
-	token, refresh, err = createTokens(variables.accounts[0].Email)
+	token, _, err = createTokens(variables.accounts[0].Email)
 	if err != nil {
 		t.Fatalf("Error creating test tokens: %v", err)
 	}
 	account = variables.accounts[0]
-	account.Token = *token
-	account.RefreshToken = *refresh
-	err = database.UpdateTokens(account)
+	err = setToken(account, *token)
 	if err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}
@@ -388,20 +384,17 @@ func TestRemoveBannedPhone(t *testing.T) {
 	if assert.NoError(t, h.RGetParticipants(c)) {
 		assert.Equal(t, http.StatusUnauthorized, response.Code)
 	}
-	account.Locked = true
-	err = database.UnlockAccount(account)
+	err = unlockAccount(account)
 	if err != nil {
 		t.Fatalf("Error unlocking account during test: %v", err)
 	}
 	// Test bad request
-	token, refresh, err = createTokens(variables.accounts[0].Email)
+	token, _, err = createTokens(variables.accounts[0].Email)
 	if err != nil {
 		t.Fatalf("Error creating test tokens: %v", err)
 	}
 	account = variables.accounts[0]
-	account.Token = *token
-	account.RefreshToken = *refresh
-	err = database.UpdateTokens(account)
+	err = setToken(account, *token)
 	if err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}

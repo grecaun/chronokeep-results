@@ -6,7 +6,6 @@ import (
 
 	"github.com/go-playground/validator/v10"
 	"github.com/stretchr/testify/assert"
-	"golang.org/x/crypto/bcrypt"
 )
 
 func TestRequestYearGetDateTime(t *testing.T) {
@@ -263,18 +262,6 @@ func TestAccountValidate(t *testing.T) {
 	assert.Error(t, (&Account{Name: "n", Email: "a@b.com"}).Validate(v))
 	assert.Error(t, (&Account{Name: "n", Email: "nope", Type: "free"}).Validate(v))
 	assert.Error(t, (&Account{Email: "a@b.com", Type: "free"}).Validate(v))
-}
-
-func TestAccountPasswordIsHashed(t *testing.T) {
-	hash, err := bcrypt.GenerateFromPassword([]byte("password"), bcrypt.MinCost)
-	assert.NoError(t, err)
-	assert.True(t, (&Account{Password: string(hash)}).PasswordIsHashed())
-	for _, pw := range []string{"", "password", "$2a$", "$2a$10$short"} {
-		assert.False(t, (&Account{Password: pw}).PasswordIsHashed(), pw)
-	}
-	// A hash of the empty string is not considered a valid password hash.
-	empty, _ := bcrypt.GenerateFromPassword([]byte(""), bcrypt.MinCost)
-	assert.False(t, (&Account{Password: string(empty)}).PasswordIsHashed())
 }
 
 func TestAccountEquals(t *testing.T) {

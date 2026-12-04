@@ -81,33 +81,22 @@ func GetConfig() (*Config, error) {
 		return nil, errors.New("SECRET_KEY not set or under 20 characters")
 	}
 
-	refresh_key := os.Getenv("REFRESH_KEY")
-	if refresh_key == "" || len(refresh_key) < 20 {
-		return nil, errors.New("REFRESH_KEY not set or under 20 characters")
+	// The accounts API's internal address, such as http://127.0.0.1:8114, and the key it expects.
+	// Access tokens are checked there; logging in happens there too.
+	accounts_url := os.Getenv("ACCOUNTS_URL")
+	if accounts_url == "" {
+		return nil, errors.New("ACCOUNTS_URL not set")
 	}
 
-	admin_email := os.Getenv("ADMIN_EMAIL")
-	admin_name := os.Getenv("ADMIN_NAME")
-	admin_pass := os.Getenv("ADMIN_PASS")
+	internal_key := os.Getenv("INTERNAL_KEY")
+	if internal_key == "" || len(internal_key) < 20 {
+		return nil, errors.New("INTERNAL_KEY not set or under 20 characters")
+	}
 
 	twilio_auth_token := os.Getenv("TWILIO_AUTH_TOKEN")
 	twilio_response_webhook_url := os.Getenv("TWILIO_RESPONSE_WEBHOOK_URL")
 
 	domain := os.Getenv("DOMAIN")
-
-	// Email for alerts, such as an account being locked again and again. Leave SMTP_HOST unset to only log them.
-	smtp_host := os.Getenv("SMTP_HOST")
-	smtp_port, err := strconv.Atoi(os.Getenv("SMTP_PORT"))
-	if err != nil || smtp_port <= 0 || smtp_port > 65535 {
-		smtp_port = 587
-	}
-	smtp_user := os.Getenv("SMTP_USER")
-	smtp_password := os.Getenv("SMTP_PASSWORD")
-	smtp_from := os.Getenv("SMTP_FROM")
-	if smtp_from == "" {
-		smtp_from = smtp_user
-	}
-	alert_email := os.Getenv("ALERT_EMAIL")
 
 	// IPs or CIDRs, separated by commas, that are never banned for probing (see handlers.ProbeBanner)
 	var banAllowlist []string
@@ -129,16 +118,8 @@ func GetConfig() (*Config, error) {
 		Development:              development,
 		AutoTLS:                  autotls,
 		SecretKey:                secret_key,
-		RefreshKey:               refresh_key,
-		AdminEmail:               admin_email,
-		AdminName:                admin_name,
-		AdminPass:                admin_pass,
-		SMTPHost:                 smtp_host,
-		SMTPPort:                 smtp_port,
-		SMTPUser:                 smtp_user,
-		SMTPPassword:             smtp_password,
-		SMTPFrom:                 smtp_from,
-		AlertEmail:               alert_email,
+		AccountsURL:              accounts_url,
+		InternalKey:              internal_key,
 		Domain:                   domain,
 		TwilioAuthToken:          twilio_auth_token,
 		TwilioResponseWebhookURL: twilio_response_webhook_url,
@@ -158,17 +139,10 @@ type Config struct {
 	Port                     int
 	Development              bool
 	AutoTLS                  bool
+	// SecretKey signs the links for undoing an unsubscribe.
 	SecretKey                string
-	RefreshKey               string
-	AdminEmail               string
-	AdminName                string
-	AdminPass                string
-	SMTPHost                 string
-	SMTPPort                 int
-	SMTPUser                 string
-	SMTPPassword             string
-	SMTPFrom                 string
-	AlertEmail               string
+	AccountsURL              string
+	InternalKey              string
 	Domain                   string
 	TwilioAuthToken          string
 	TwilioResponseWebhookURL string

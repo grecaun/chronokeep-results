@@ -81,14 +81,12 @@ func TestRGetEvents(t *testing.T) {
 	}
 	// Test expired token
 	t.Log("Testing expired token.")
-	token, refresh, err := createExpiredTokens(variables.accounts[0].Email)
+	token, _, err = createExpiredTokens(variables.accounts[0].Email)
 	if err != nil {
 		t.Fatalf("Error creating test tokens: %v", err)
 	}
 	account := variables.accounts[0]
-	account.Token = *token
-	account.RefreshToken = *refresh
-	err = database.UpdateTokens(account)
+	err = setToken(account, *token)
 	if err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}
@@ -117,14 +115,12 @@ func TestRGetEvents(t *testing.T) {
 	// Test locked account
 	lockAccount(t, variables.accounts[0].Email, e, h)
 	t.Log("Testing locked account.")
-	token, refresh, err = createTokens(variables.accounts[0].Email)
+	token, _, err = createTokens(variables.accounts[0].Email)
 	if err != nil {
 		t.Fatalf("Error creating test tokens: %v", err)
 	}
 	account = variables.accounts[0]
-	account.Token = *token
-	account.RefreshToken = *refresh
-	err = database.UpdateTokens(account)
+	err = setToken(account, *token)
 	if err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}
@@ -136,8 +132,7 @@ func TestRGetEvents(t *testing.T) {
 	if assert.NoError(t, h.RGetEvents(c)) {
 		assert.Equal(t, http.StatusUnauthorized, response.Code)
 	}
-	account.Locked = true
-	err = database.UnlockAccount(account)
+	err = unlockAccount(account)
 	if err != nil {
 		t.Fatalf("Error unlocking account during test: %v", err)
 	}
@@ -169,14 +164,12 @@ func TestRGetEvents(t *testing.T) {
 	}
 	// test valid request - self
 	t.Log("Testing valid request -- self add.")
-	token, refresh, err = createTokens(variables.accounts[1].Email)
+	token, _, err = createTokens(variables.accounts[1].Email)
 	if err != nil {
 		t.Fatalf("Error creating test tokens: %v", err)
 	}
 	account = variables.accounts[1]
-	account.Token = *token
-	account.RefreshToken = *refresh
-	err = database.UpdateTokens(account)
+	err = setToken(account, *token)
 	if err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}
@@ -213,14 +206,12 @@ func TestRGetEvents(t *testing.T) {
 	}
 	// test valid request - admin for other
 	t.Log("Testing valid request -- admin for other.")
-	token, refresh, err = createTokens(variables.accounts[0].Email)
+	token, _, err = createTokens(variables.accounts[0].Email)
 	if err != nil {
 		t.Fatalf("Error creating test tokens: %v", err)
 	}
 	account = variables.accounts[0]
-	account.Token = *token
-	account.RefreshToken = *refresh
-	err = database.UpdateTokens(account)
+	err = setToken(account, *token)
 	if err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}
@@ -263,14 +254,12 @@ func TestRGetEvents(t *testing.T) {
 	}
 	// test invalid request - non-admin for other
 	t.Log("Testing invalid request -- non-admin for other.")
-	token, refresh, err = createTokens(variables.accounts[2].Email)
+	token, _, err = createTokens(variables.accounts[2].Email)
 	if err != nil {
 		t.Fatalf("Error creating test tokens: %v", err)
 	}
 	account = variables.accounts[2]
-	account.Token = *token
-	account.RefreshToken = *refresh
-	err = database.UpdateTokens(account)
+	err = setToken(account, *token)
 	if err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}
@@ -290,14 +279,12 @@ func TestRGetEvents(t *testing.T) {
 	}
 	// test unknown email
 	t.Log("Testing unknown email.")
-	token, refresh, err = createTokens(variables.accounts[0].Email)
+	token, _, err = createTokens(variables.accounts[0].Email)
 	if err != nil {
 		t.Fatalf("Error creating test tokens: %v", err)
 	}
 	account = variables.accounts[0]
-	account.Token = *token
-	account.RefreshToken = *refresh
-	err = database.UpdateTokens(account)
+	err = setToken(account, *token)
 	if err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}
@@ -323,20 +310,16 @@ func TestRGetEvents(t *testing.T) {
 	// test token for wrong account //->//
 	t.Log("Test token with embeded email not belonging to account it is attached to.")
 	account = variables.accounts[0]
-	account.Token = "totally-not-valid-token"
-	account.RefreshToken = "not-a-valid-refresh-token"
-	err = database.UpdateTokens(account)
+	err = setToken(account, "totally-not-valid-token")
 	if err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}
-	token, refresh, err = createTokens(variables.accounts[0].Email)
+	token, _, err = createTokens(variables.accounts[0].Email)
 	if err != nil {
 		t.Fatalf("Error creating test tokens: %v", err)
 	}
 	account = variables.accounts[1]
-	account.Token = *token
-	account.RefreshToken = *refresh
-	err = database.UpdateTokens(account)
+	err = setToken(account, *token)
 	if err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}
@@ -402,14 +385,12 @@ func TestRAddEvent(t *testing.T) {
 	}
 	// Test expired token
 	t.Log("Testing expired token.")
-	token, refresh, err := createExpiredTokens(variables.accounts[0].Email)
+	token, _, err = createExpiredTokens(variables.accounts[0].Email)
 	if err != nil {
 		t.Fatalf("Error creating test tokens: %v", err)
 	}
 	account := variables.accounts[0]
-	account.Token = *token
-	account.RefreshToken = *refresh
-	err = database.UpdateTokens(account)
+	err = setToken(account, *token)
 	if err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}
@@ -438,14 +419,12 @@ func TestRAddEvent(t *testing.T) {
 	// Test locked account
 	lockAccount(t, variables.accounts[0].Email, e, h)
 	t.Log("Testing locked account.")
-	token, refresh, err = createTokens(variables.accounts[0].Email)
+	token, _, err = createTokens(variables.accounts[0].Email)
 	if err != nil {
 		t.Fatalf("Error creating test tokens: %v", err)
 	}
 	account = variables.accounts[0]
-	account.Token = *token
-	account.RefreshToken = *refresh
-	err = database.UpdateTokens(account)
+	err = setToken(account, *token)
 	if err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}
@@ -457,20 +436,17 @@ func TestRAddEvent(t *testing.T) {
 	if assert.NoError(t, h.RAddEvent(c)) {
 		assert.Equal(t, http.StatusUnauthorized, response.Code)
 	}
-	account.Locked = true
-	err = database.UnlockAccount(account)
+	err = unlockAccount(account)
 	if err != nil {
 		t.Fatalf("Error unlocking account during test: %v", err)
 	}
 	// test empty request
-	token, refresh, err = createTokens(variables.accounts[0].Email)
+	token, _, err = createTokens(variables.accounts[0].Email)
 	if err != nil {
 		t.Fatalf("Error creating test tokens: %v", err)
 	}
 	account = variables.accounts[0]
-	account.Token = *token
-	account.RefreshToken = *refresh
-	err = database.UpdateTokens(account)
+	err = setToken(account, *token)
 	if err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}
@@ -519,14 +495,12 @@ func TestRAddEvent(t *testing.T) {
 	}
 	// test valid request - self
 	t.Log("Testing valid request -- self add.")
-	token, refresh, err = createTokens(variables.accounts[1].Email)
+	token, _, err = createTokens(variables.accounts[1].Email)
 	if err != nil {
 		t.Fatalf("Error creating test tokens: %v", err)
 	}
 	account = variables.accounts[1]
-	account.Token = *token
-	account.RefreshToken = *refresh
-	err = database.UpdateTokens(account)
+	err = setToken(account, *token)
 	if err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}
@@ -578,14 +552,12 @@ func TestRAddEvent(t *testing.T) {
 	}
 	// test valid request - admin for other
 	t.Log("Testing valid request -- admin for other.")
-	token, refresh, err = createTokens(variables.accounts[0].Email)
+	token, _, err = createTokens(variables.accounts[0].Email)
 	if err != nil {
 		t.Fatalf("Error creating test tokens: %v", err)
 	}
 	account = variables.accounts[0]
-	account.Token = *token
-	account.RefreshToken = *refresh
-	err = database.UpdateTokens(account)
+	err = setToken(account, *token)
 	if err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}
@@ -648,14 +620,12 @@ func TestRAddEvent(t *testing.T) {
 	}
 	// test invalid request - non-admin for other
 	t.Log("Testing invalid request -- non-admin for other.")
-	token, refresh, err = createTokens(variables.accounts[1].Email)
+	token, _, err = createTokens(variables.accounts[1].Email)
 	if err != nil {
 		t.Fatalf("Error creating test tokens: %v", err)
 	}
 	account = variables.accounts[1]
-	account.Token = *token
-	account.RefreshToken = *refresh
-	err = database.UpdateTokens(account)
+	err = setToken(account, *token)
 	if err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}
@@ -683,14 +653,12 @@ func TestRAddEvent(t *testing.T) {
 	}
 	// test unknown email
 	t.Log("Testing unknown email.")
-	token, refresh, err = createTokens(variables.accounts[0].Email)
+	token, _, err = createTokens(variables.accounts[0].Email)
 	if err != nil {
 		t.Fatalf("Error creating test tokens: %v", err)
 	}
 	account = variables.accounts[0]
-	account.Token = *token
-	account.RefreshToken = *refresh
-	err = database.UpdateTokens(account)
+	err = setToken(account, *token)
 	if err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}
@@ -920,20 +888,16 @@ func TestRAddEvent(t *testing.T) {
 	// test token for wrong account //->//
 	t.Log("Test token with embeded email not belonging to account it is attached to.")
 	account = variables.accounts[0]
-	account.Token = "totally-not-valid-token"
-	account.RefreshToken = "not-a-valid-refresh-token"
-	err = database.UpdateTokens(account)
+	err = setToken(account, "totally-not-valid-token")
 	if err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}
-	token, refresh, err = createTokens(variables.accounts[0].Email)
+	token, _, err = createTokens(variables.accounts[0].Email)
 	if err != nil {
 		t.Fatalf("Error creating test tokens: %v", err)
 	}
 	account = variables.accounts[1]
-	account.Token = *token
-	account.RefreshToken = *refresh
-	err = database.UpdateTokens(account)
+	err = setToken(account, *token)
 	if err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}
@@ -999,14 +963,12 @@ func TestRUpdateEvent(t *testing.T) {
 	}
 	// Test expired token
 	t.Log("Testing expired token.")
-	token, refresh, err := createExpiredTokens(variables.accounts[0].Email)
+	token, _, err = createExpiredTokens(variables.accounts[0].Email)
 	if err != nil {
 		t.Fatalf("Error creating test tokens: %v", err)
 	}
 	account := variables.accounts[0]
-	account.Token = *token
-	account.RefreshToken = *refresh
-	err = database.UpdateTokens(account)
+	err = setToken(account, *token)
 	if err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}
@@ -1035,14 +997,12 @@ func TestRUpdateEvent(t *testing.T) {
 	// Test locked account
 	lockAccount(t, variables.accounts[0].Email, e, h)
 	t.Log("Testing locked account.")
-	token, refresh, err = createTokens(variables.accounts[0].Email)
+	token, _, err = createTokens(variables.accounts[0].Email)
 	if err != nil {
 		t.Fatalf("Error creating test tokens: %v", err)
 	}
 	account = variables.accounts[0]
-	account.Token = *token
-	account.RefreshToken = *refresh
-	err = database.UpdateTokens(account)
+	err = setToken(account, *token)
 	if err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}
@@ -1054,20 +1014,17 @@ func TestRUpdateEvent(t *testing.T) {
 	if assert.NoError(t, h.RUpdateEvent(c)) {
 		assert.Equal(t, http.StatusUnauthorized, response.Code)
 	}
-	account.Locked = true
-	err = database.UnlockAccount(account)
+	err = unlockAccount(account)
 	if err != nil {
 		t.Fatalf("Error unlocking account during test: %v", err)
 	}
 	// test empty request
-	token, refresh, err = createTokens(variables.accounts[0].Email)
+	token, _, err = createTokens(variables.accounts[0].Email)
 	if err != nil {
 		t.Fatalf("Error creating test tokens: %v", err)
 	}
 	account = variables.accounts[0]
-	account.Token = *token
-	account.RefreshToken = *refresh
-	err = database.UpdateTokens(account)
+	err = setToken(account, *token)
 	if err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}
@@ -1115,14 +1072,12 @@ func TestRUpdateEvent(t *testing.T) {
 	}
 	// test valid request - self
 	t.Log("Testing valid request -- self.")
-	token, refresh, err = createTokens(variables.accounts[1].Email)
+	token, _, err = createTokens(variables.accounts[1].Email)
 	if err != nil {
 		t.Fatalf("Error creating test tokens: %v", err)
 	}
 	account = variables.accounts[1]
-	account.Token = *token
-	account.RefreshToken = *refresh
-	err = database.UpdateTokens(account)
+	err = setToken(account, *token)
 	if err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}
@@ -1176,14 +1131,12 @@ func TestRUpdateEvent(t *testing.T) {
 	}
 	// test valid request - admin for other
 	t.Log("Testing valid request -- admin for other.")
-	token, refresh, err = createTokens(variables.accounts[0].Email)
+	token, _, err = createTokens(variables.accounts[0].Email)
 	if err != nil {
 		t.Fatalf("Error creating test tokens: %v", err)
 	}
 	account = variables.accounts[0]
-	account.Token = *token
-	account.RefreshToken = *refresh
-	err = database.UpdateTokens(account)
+	err = setToken(account, *token)
 	if err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}
@@ -1235,14 +1188,12 @@ func TestRUpdateEvent(t *testing.T) {
 	}
 	// test invalid request - non-admin for other
 	t.Log("Testing invalid request -- non-admin for other.")
-	token, refresh, err = createTokens(variables.accounts[2].Email)
+	token, _, err = createTokens(variables.accounts[2].Email)
 	if err != nil {
 		t.Fatalf("Error creating test tokens: %v", err)
 	}
 	account = variables.accounts[2]
-	account.Token = *token
-	account.RefreshToken = *refresh
-	err = database.UpdateTokens(account)
+	err = setToken(account, *token)
 	if err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}
@@ -1269,14 +1220,12 @@ func TestRUpdateEvent(t *testing.T) {
 	}
 	// test unknown event
 	t.Log("Testing unknown event.")
-	token, refresh, err = createTokens(variables.accounts[0].Email)
+	token, _, err = createTokens(variables.accounts[0].Email)
 	if err != nil {
 		t.Fatalf("Error creating test tokens: %v", err)
 	}
 	account = variables.accounts[0]
-	account.Token = *token
-	account.RefreshToken = *refresh
-	err = database.UpdateTokens(account)
+	err = setToken(account, *token)
 	if err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}
@@ -1504,20 +1453,16 @@ func TestRUpdateEvent(t *testing.T) {
 	// test token for wrong account //->//
 	t.Log("Test token with embeded email not belonging to account it is attached to.")
 	account = variables.accounts[0]
-	account.Token = "totally-not-valid-token"
-	account.RefreshToken = "not-a-valid-refresh-token"
-	err = database.UpdateTokens(account)
+	err = setToken(account, "totally-not-valid-token")
 	if err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}
-	token, refresh, err = createTokens(variables.accounts[0].Email)
+	token, _, err = createTokens(variables.accounts[0].Email)
 	if err != nil {
 		t.Fatalf("Error creating test tokens: %v", err)
 	}
 	account = variables.accounts[1]
-	account.Token = *token
-	account.RefreshToken = *refresh
-	err = database.UpdateTokens(account)
+	err = setToken(account, *token)
 	if err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}
@@ -1582,14 +1527,12 @@ func TestRDeleteEvent(t *testing.T) {
 	}
 	// Test expired token
 	t.Log("Testing expired token.")
-	token, refresh, err := createExpiredTokens(variables.accounts[0].Email)
+	token, _, err = createExpiredTokens(variables.accounts[0].Email)
 	if err != nil {
 		t.Fatalf("Error creating test tokens: %v", err)
 	}
 	account := variables.accounts[0]
-	account.Token = *token
-	account.RefreshToken = *refresh
-	err = database.UpdateTokens(account)
+	err = setToken(account, *token)
 	if err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}
@@ -1618,14 +1561,12 @@ func TestRDeleteEvent(t *testing.T) {
 	// Test locked account
 	lockAccount(t, variables.accounts[0].Email, e, h)
 	t.Log("Testing locked account.")
-	token, refresh, err = createTokens(variables.accounts[0].Email)
+	token, _, err = createTokens(variables.accounts[0].Email)
 	if err != nil {
 		t.Fatalf("Error creating test tokens: %v", err)
 	}
 	account = variables.accounts[0]
-	account.Token = *token
-	account.RefreshToken = *refresh
-	err = database.UpdateTokens(account)
+	err = setToken(account, *token)
 	if err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}
@@ -1637,20 +1578,17 @@ func TestRDeleteEvent(t *testing.T) {
 	if assert.NoError(t, h.RDeleteEvent(c)) {
 		assert.Equal(t, http.StatusUnauthorized, response.Code)
 	}
-	account.Locked = true
-	err = database.UnlockAccount(account)
+	err = unlockAccount(account)
 	if err != nil {
 		t.Fatalf("Error unlocking account during test: %v", err)
 	}
 	// test empty request
-	token, refresh, err = createTokens(variables.accounts[0].Email)
+	token, _, err = createTokens(variables.accounts[0].Email)
 	if err != nil {
 		t.Fatalf("Error creating test tokens: %v", err)
 	}
 	account = variables.accounts[0]
-	account.Token = *token
-	account.RefreshToken = *refresh
-	err = database.UpdateTokens(account)
+	err = setToken(account, *token)
 	if err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}
@@ -1703,14 +1641,12 @@ func TestRDeleteEvent(t *testing.T) {
 	}
 	// test valid request - self
 	t.Log("Testing valid request -- self.")
-	token, refresh, err = createTokens(variables.accounts[1].Email)
+	token, _, err = createTokens(variables.accounts[1].Email)
 	if err != nil {
 		t.Fatalf("Error creating test tokens: %v", err)
 	}
 	account = variables.accounts[1]
-	account.Token = *token
-	account.RefreshToken = *refresh
-	err = database.UpdateTokens(account)
+	err = setToken(account, *token)
 	if err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}
@@ -1746,14 +1682,12 @@ func TestRDeleteEvent(t *testing.T) {
 	}
 	// test valid request - admin for other
 	t.Log("Testing valid request -- admin for other.")
-	token, refresh, err = createTokens(variables.accounts[0].Email)
+	token, _, err = createTokens(variables.accounts[0].Email)
 	if err != nil {
 		t.Fatalf("Error creating test tokens: %v", err)
 	}
 	account = variables.accounts[0]
-	account.Token = *token
-	account.RefreshToken = *refresh
-	err = database.UpdateTokens(account)
+	err = setToken(account, *token)
 	if err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}
@@ -1789,14 +1723,12 @@ func TestRDeleteEvent(t *testing.T) {
 	}
 	// test invalid request - non-admin for other
 	t.Log("Testing invalid request -- non-admin for other.")
-	token, refresh, err = createTokens(variables.accounts[1].Email)
+	token, _, err = createTokens(variables.accounts[1].Email)
 	if err != nil {
 		t.Fatalf("Error creating test tokens: %v", err)
 	}
 	account = variables.accounts[1]
-	account.Token = *token
-	account.RefreshToken = *refresh
-	err = database.UpdateTokens(account)
+	err = setToken(account, *token)
 	if err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}
@@ -1828,14 +1760,12 @@ func TestRDeleteEvent(t *testing.T) {
 	}
 	// test unknown event
 	t.Log("Testing unknown event.")
-	token, refresh, err = createTokens(variables.accounts[0].Email)
+	token, _, err = createTokens(variables.accounts[0].Email)
 	if err != nil {
 		t.Fatalf("Error creating test tokens: %v", err)
 	}
 	account = variables.accounts[0]
-	account.Token = *token
-	account.RefreshToken = *refresh
-	err = database.UpdateTokens(account)
+	err = setToken(account, *token)
 	if err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}
@@ -1856,20 +1786,16 @@ func TestRDeleteEvent(t *testing.T) {
 	// test token for wrong account //->//
 	t.Log("Test token with embeded email not belonging to account it is attached to.")
 	account = variables.accounts[0]
-	account.Token = "totally-not-valid-token"
-	account.RefreshToken = "not-a-valid-refresh-token"
-	err = database.UpdateTokens(account)
+	err = setToken(account, "totally-not-valid-token")
 	if err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}
-	token, refresh, err = createTokens(variables.accounts[0].Email)
+	token, _, err = createTokens(variables.accounts[0].Email)
 	if err != nil {
 		t.Fatalf("Error creating test tokens: %v", err)
 	}
 	account = variables.accounts[1]
-	account.Token = *token
-	account.RefreshToken = *refresh
-	err = database.UpdateTokens(account)
+	err = setToken(account, *token)
 	if err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}

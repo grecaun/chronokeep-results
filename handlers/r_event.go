@@ -39,9 +39,6 @@ func (h Handler) RGetEvents(c *echo.Context) error {
 	if account == nil {
 		return getAPIError(c, http.StatusNotFound, "Account Not Found", nil)
 	}
-	if account.Locked {
-		return getAPIError(c, http.StatusUnauthorized, "Unauthorized", errors.New("account locked"))
-	}
 	// If the user is not an admin and they're requesting events for another account deny them.
 	if account.Type != "admin" && request.Email != nil && account.Email != *request.Email {
 		return getAPIError(c, http.StatusUnauthorized, "Unauthorized", errors.New("ownership error"))
@@ -72,9 +69,6 @@ func (h Handler) RAddEvent(c *echo.Context) error {
 	}
 	if account == nil {
 		return getAPIError(c, http.StatusNotFound, "Account Not Found", nil)
-	}
-	if account.Locked {
-		return getAPIError(c, http.StatusUnauthorized, "Unauthorized", errors.New("account locked"))
 	}
 	// Validate the Event
 	if err := request.Event.Validate(h.validate); err != nil {
@@ -127,9 +121,6 @@ func (h Handler) RUpdateEvent(c *echo.Context) error {
 	if account == nil {
 		return getAPIError(c, http.StatusNotFound, "Account Not Found", nil)
 	}
-	if account.Locked {
-		return getAPIError(c, http.StatusUnauthorized, "Unauthorized", errors.New("account locked"))
-	}
 	// Validate the Event
 	if err := request.Event.Validate(h.validate); err != nil {
 		return getAPIError(c, http.StatusBadRequest, "Validation Error", err)
@@ -180,9 +171,6 @@ func (h Handler) RDeleteEvent(c *echo.Context) error {
 	}
 	if account == nil {
 		return getAPIError(c, http.StatusNotFound, "Account Not Found", nil)
-	}
-	if account.Locked {
-		return getAPIError(c, http.StatusUnauthorized, "Unauthorized", errors.New("account locked"))
 	}
 	if len(request.Slug) < 1 {
 		return getAPIError(c, http.StatusBadRequest, "Bad Request", errors.New("no slug provided"))

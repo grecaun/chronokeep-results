@@ -108,13 +108,11 @@ func jsonRequest(t *testing.T, method, path string, body any, auth string) (*htt
 }
 
 func loginToken(t *testing.T, account types.Account) string {
-	token, refresh, err := createTokens(account.Email)
+	token, _, err := createTokens(account.Email)
 	if err != nil {
 		t.Fatalf("Error creating test tokens: %v", err)
 	}
-	account.Token = *token
-	account.RefreshToken = *refresh
-	if err := database.UpdateTokens(account); err != nil {
+	if err := setToken(account, *token); err != nil {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}
 	return *token
@@ -498,6 +496,43 @@ func TestBindRegistersAllRoutes(t *testing.T) {
 	}
 }
 
+// getParticipant finds a participant in event1 2021 by their id, or fails the test.
+func getParticipant(t *testing.T, alternateId string) types.Participant {
+	var output types.Participant
+	multi, err := database.GetAccountEventAndYear("event1", "2021")
+	if err != nil || multi == nil || multi.EventYear == nil {
+		t.Fatalf("Unable to get event year. %v", err)
+	}
+	parts, err := database.GetParticipants(multi.EventYear.Identifier, 0, 0, nil)
+	if err != nil {
+		t.Fatalf("Unable to get participants. %v", err)
+	}
+	found := false
+	for _, part := range parts {
+		if part.AlternateId == alternateId {
+			output = part
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("Participant %s not found.", alternateId)
+	}
+	return output
+}
+
+// countParticipants counts everyone in event1 2021.
+func countParticipants(t *testing.T) int {
+	multi, err := database.GetAccountEventAndYear("event1", "2021")
+	if err != nil || multi == nil || multi.EventYear == nil {
+		t.Fatalf("Unable to get event year. %v", err)
+	}
+	parts, err := database.GetParticipants(multi.EventYear.Identifier, 0, 0, nil)
+	if err != nil {
+		t.Fatalf("Unable to get participants. %v", err)
+	}
+	return len(parts)
+}
+
 func TestRParticipantBibTaken(t *testing.T) {
 	variables, finalize := setupTests(t)
 	defer finalize(t)
@@ -505,7 +540,7 @@ func TestRParticipantBibTaken(t *testing.T) {
 	h := Handler{}
 	h.Setup()
 	token := loginToken(t, variables.accounts[0])
-	// Moving participant 5 onto bib 6 is refused and names who has it.
+	// Moving participant 5 onto bib 6 is saved, marked as the later entry, and names who else has it.
 	taken := types.Participant{
 		AlternateId: "5", Bib: " 6 ", First: "Jane", Last: "Doe", Birthdate: "2/3/1990",
 		Gender: "Woman", AgeGroup: "30-39", Distance: "Marathon",
@@ -513,28 +548,41 @@ func TestRParticipantBibTaken(t *testing.T) {
 	request, response := jsonRequest(t, http.MethodPost, "/r/participants/update", types.UpdateParticipantRequest{
 		Slug: "event1", Year: "2021", Participant: taken,
 	}, token)
-	if assert.NoError(t, h.RUpdateParticipant(e.NewContext(request, response))) && assert.Equal(t, http.StatusConflict, response.Code) {
-		var resp APIError
+	if assert.NoError(t, h.RUpdateParticipant(e.NewContext(request, response))) && assert.Equal(t, http.StatusOK, response.Code) {
+		var resp types.UpdateParticipantResponse
 		assert.NoError(t, json.Unmarshal(response.Body.Bytes(), &resp))
-		assert.Equal(t, "Bib 6 is already assigned to John6 Smith.", resp.Message)
+		assert.Equal(t, []string{"Bib 6 is already assigned to John6 Smith."}, resp.Warnings)
+		assert.True(t, resp.Participant.Duplicate)
 	}
-	// Keeping your own bib is fine.
+	saved := getParticipant(t, "5")
+	assert.Equal(t, " 6 ", saved.Bib)
+	assert.True(t, saved.Duplicate)
+	assert.False(t, getParticipant(t, "6").Duplicate)
+	// Going back to their own bib clears the mark.
 	own := taken
 	own.Bib = "5"
 	request, response = jsonRequest(t, http.MethodPost, "/r/participants/update", types.UpdateParticipantRequest{
 		Slug: "event1", Year: "2021", Participant: own,
 	}, token)
-	if assert.NoError(t, h.RUpdateParticipant(e.NewContext(request, response))) {
-		assert.Equal(t, http.StatusOK, response.Code)
+	if assert.NoError(t, h.RUpdateParticipant(e.NewContext(request, response))) && assert.Equal(t, http.StatusOK, response.Code) {
+		var resp types.UpdateParticipantResponse
+		assert.NoError(t, json.Unmarshal(response.Body.Bytes(), &resp))
+		assert.Empty(t, resp.Warnings)
 	}
-	// Adding someone new with a taken bib is refused.
+	assert.False(t, getParticipant(t, "5").Duplicate)
+	// Adding a walk-up with a taken bib saves them, marked.
+	before := countParticipants(t)
 	walkup := types.Participant{Bib: "6", First: "Walk", Last: "Up", Birthdate: "1/2/1980", Distance: "Marathon"}
 	request, response = jsonRequest(t, http.MethodPost, "/r/participants/add", types.AddParticipantRequest{
 		Slug: "event1", Year: "2021", Participant: walkup,
 	}, token)
-	if assert.NoError(t, h.RAddParticipant(e.NewContext(request, response))) {
-		assert.Equal(t, http.StatusConflict, response.Code)
+	if assert.NoError(t, h.RAddParticipant(e.NewContext(request, response))) && assert.Equal(t, http.StatusOK, response.Code) {
+		var resp types.UpdateParticipantResponse
+		assert.NoError(t, json.Unmarshal(response.Body.Bytes(), &resp))
+		assert.Equal(t, []string{"Bib 6 is already assigned to John6 Smith."}, resp.Warnings)
+		assert.True(t, getParticipant(t, resp.Participant.AlternateId).Duplicate)
 	}
+	assert.Equal(t, before+1, countParticipants(t))
 	// Two walk-ups with the same name both get saved instead of overwriting each other.
 	ids := make([]string, 0)
 	for _, bib := range []string{"9001", "9002"} {
@@ -546,6 +594,7 @@ func TestRParticipantBibTaken(t *testing.T) {
 			var resp types.UpdateParticipantResponse
 			assert.NoError(t, json.Unmarshal(response.Body.Bytes(), &resp))
 			assert.Equal(t, bib, resp.Participant.Bib)
+			assert.Empty(t, resp.Warnings)
 			ids = append(ids, resp.Participant.AlternateId)
 		}
 	}
@@ -554,10 +603,141 @@ func TestRParticipantBibTaken(t *testing.T) {
 	}
 	// No bib yet is never a conflict.
 	walkup.Bib = ""
+	noBibId := ""
 	request, response = jsonRequest(t, http.MethodPost, "/r/participants/add", types.AddParticipantRequest{
 		Slug: "event1", Year: "2021", Participant: walkup,
 	}, token)
-	if assert.NoError(t, h.RAddParticipant(e.NewContext(request, response))) {
-		assert.Equal(t, http.StatusOK, response.Code)
+	if assert.NoError(t, h.RAddParticipant(e.NewContext(request, response))) && assert.Equal(t, http.StatusOK, response.Code) {
+		var resp types.UpdateParticipantResponse
+		assert.NoError(t, json.Unmarshal(response.Body.Bytes(), &resp))
+		assert.Empty(t, resp.Warnings)
+		noBibId = resp.Participant.AlternateId
 	}
+	// Adding them again with a bib gives them the bib, with no second entry.
+	before = countParticipants(t)
+	walkup.AlternateId = noBibId
+	walkup.Bib = "888"
+	request, response = jsonRequest(t, http.MethodPost, "/r/participants/add", types.AddParticipantRequest{
+		Slug: "event1", Year: "2021", Participant: walkup,
+	}, token)
+	if assert.NoError(t, h.RAddParticipant(e.NewContext(request, response))) && assert.Equal(t, http.StatusOK, response.Code) {
+		var resp types.UpdateParticipantResponse
+		assert.NoError(t, json.Unmarshal(response.Body.Bytes(), &resp))
+		assert.Empty(t, resp.Warnings)
+		assert.Equal(t, noBibId, resp.Participant.AlternateId)
+	}
+	assert.Equal(t, "888", getParticipant(t, noBibId).Bib)
+	assert.Equal(t, before, countParticipants(t))
+	// Adding someone again with a different bib keeps their bib and saves a marked second entry
+	// with a new id. Sending it again doesn't make a third.
+	again := own
+	again.Bib = "777"
+	for i := 0; i < 2; i++ {
+		request, response = jsonRequest(t, http.MethodPost, "/r/participants/add", types.AddParticipantRequest{
+			Slug: "event1", Year: "2021", Participant: again,
+		}, token)
+		if assert.NoError(t, h.RAddParticipant(e.NewContext(request, response))) && assert.Equal(t, http.StatusOK, response.Code) {
+			var resp types.UpdateParticipantResponse
+			assert.NoError(t, json.Unmarshal(response.Body.Bytes(), &resp))
+			assert.Equal(t, []string{"Jane Doe already has bib 5, so a second entry was saved for them with bib 777."}, resp.Warnings)
+			assert.Equal(t, "5-bib-777", resp.Participant.AlternateId)
+			assert.Equal(t, "777", resp.Participant.Bib)
+			assert.True(t, resp.Participant.Duplicate)
+		}
+		assert.Equal(t, before+1, countParticipants(t))
+	}
+	assert.Equal(t, "5", getParticipant(t, "5").Bib)
+	assert.False(t, getParticipant(t, "5").Duplicate)
+	second := getParticipant(t, "5-bib-777")
+	assert.Equal(t, "777", second.Bib)
+	assert.True(t, second.Duplicate)
+}
+
+func TestRManyParticipantsBibTaken(t *testing.T) {
+	variables, finalize := setupTests(t)
+	defer finalize(t)
+	e := echo.New()
+	h := Handler{}
+	h.Setup()
+	token := loginToken(t, variables.accounts[0])
+	five := types.Participant{
+		AlternateId: "5", Bib: " 6 ", First: "Jane", Last: "Doe", Birthdate: "2/3/1990",
+		Gender: "Woman", AgeGroup: "30-39", Distance: "Marathon",
+	}
+	six := types.Participant{
+		AlternateId: "6", Bib: "5", First: "John6", Last: "Smith", Birthdate: "2/3/1990",
+		Gender: "Man", AgeGroup: "30-39", Distance: "Marathon",
+	}
+	// Moving participant 5 onto bib 6 is saved, marked, and names who else has it.
+	request, response := jsonRequest(t, http.MethodPost, "/r/participants/update-many", types.AddParticipantsRequest{
+		Slug: "event1", Year: "2021", Participants: []types.Participant{five},
+	}, token)
+	if assert.NoError(t, h.RUpdateManyParticipants(e.NewContext(request, response))) && assert.Equal(t, http.StatusOK, response.Code) {
+		var resp types.UpdateParticipantsResponse
+		assert.NoError(t, json.Unmarshal(response.Body.Bytes(), &resp))
+		assert.Equal(t, []string{"Bib 6 is already assigned to John6 Smith."}, resp.Warnings)
+	}
+	assert.True(t, getParticipant(t, "5").Duplicate)
+	// Swapping bibs in one request isn't a conflict, and clears the mark.
+	request, response = jsonRequest(t, http.MethodPost, "/r/participants/update-many", types.AddParticipantsRequest{
+		Slug: "event1", Year: "2021", Participants: []types.Participant{five, six},
+	}, token)
+	if assert.NoError(t, h.RUpdateManyParticipants(e.NewContext(request, response))) && assert.Equal(t, http.StatusOK, response.Code) {
+		var resp types.UpdateParticipantsResponse
+		assert.NoError(t, json.Unmarshal(response.Body.Bytes(), &resp))
+		assert.Empty(t, resp.Warnings)
+	}
+	assert.Equal(t, " 6 ", getParticipant(t, "5").Bib)
+	assert.False(t, getParticipant(t, "5").Duplicate)
+	assert.Equal(t, "5", getParticipant(t, "6").Bib)
+	assert.False(t, getParticipant(t, "6").Duplicate)
+	// A walk-up with a taken bib is saved and marked.
+	before := countParticipants(t)
+	walkup := types.Participant{Bib: "6", First: "Walk", Last: "Up", Birthdate: "1/2/1980", Distance: "Marathon"}
+	request, response = jsonRequest(t, http.MethodPost, "/r/participants/add-many", types.AddParticipantsRequest{
+		Slug: "event1", Year: "2021", Participants: []types.Participant{walkup},
+	}, token)
+	if assert.NoError(t, h.RAddManyParticipants(e.NewContext(request, response))) && assert.Equal(t, http.StatusOK, response.Code) {
+		var resp types.UpdateParticipantsResponse
+		assert.NoError(t, json.Unmarshal(response.Body.Bytes(), &resp))
+		assert.Equal(t, []string{"Bib 6 is already assigned to Jane Doe."}, resp.Warnings)
+		if assert.Len(t, resp.Participants, 1) {
+			assert.True(t, resp.Participants[0].Duplicate)
+		}
+	}
+	assert.Equal(t, before+1, countParticipants(t))
+	// Two walk-ups given the same free bib in one request are both saved, the second marked.
+	first := walkup
+	first.Bib = "9001"
+	second := walkup
+	second.Bib = "9001"
+	second.First = "Other"
+	request, response = jsonRequest(t, http.MethodPost, "/r/participants/add-many", types.AddParticipantsRequest{
+		Slug: "event1", Year: "2021", Participants: []types.Participant{first, second},
+	}, token)
+	if assert.NoError(t, h.RAddManyParticipants(e.NewContext(request, response))) && assert.Equal(t, http.StatusOK, response.Code) {
+		var resp types.UpdateParticipantsResponse
+		assert.NoError(t, json.Unmarshal(response.Body.Bytes(), &resp))
+		assert.Equal(t, []string{"Bib 9001 is already assigned to Walk Up."}, resp.Warnings)
+		if assert.Len(t, resp.Participants, 2) {
+			assert.NotEqual(t, resp.Participants[0].AlternateId, resp.Participants[1].AlternateId)
+			assert.False(t, resp.Participants[0].Duplicate)
+			assert.True(t, resp.Participants[1].Duplicate)
+		}
+	}
+	assert.Equal(t, before+3, countParticipants(t))
+	// Adding someone again with a different bib saves a marked second entry for them.
+	sixAgain := six
+	sixAgain.Bib = "4242"
+	request, response = jsonRequest(t, http.MethodPost, "/r/participants/add-many", types.AddParticipantsRequest{
+		Slug: "event1", Year: "2021", Participants: []types.Participant{sixAgain},
+	}, token)
+	if assert.NoError(t, h.RAddManyParticipants(e.NewContext(request, response))) && assert.Equal(t, http.StatusOK, response.Code) {
+		var resp types.UpdateParticipantsResponse
+		assert.NoError(t, json.Unmarshal(response.Body.Bytes(), &resp))
+		assert.Equal(t, []string{"John6 Smith already has bib 5, so a second entry was saved for them with bib 4242."}, resp.Warnings)
+	}
+	assert.Equal(t, "5", getParticipant(t, "6").Bib)
+	assert.True(t, getParticipant(t, "6-bib-4242").Duplicate)
+	assert.Equal(t, before+4, countParticipants(t))
 }

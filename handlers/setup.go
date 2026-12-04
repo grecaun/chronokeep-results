@@ -19,6 +19,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 package handlers
 
 import (
+	"chronokeep/results/auth"
 	db "chronokeep/results/database"
 	"chronokeep/results/database/mysql"
 	"chronokeep/results/database/postgres"
@@ -35,11 +36,14 @@ var (
 	database               db.Database
 	config                 *util.Config
 	twilioRequestValidator client.RequestValidator
+	// accountsAPI checks the access tokens results is sent. Logging in happens in the accounts API.
+	accountsAPI auth.Accounts
 )
 
 func Setup(inCfg *util.Config) error {
 	config = inCfg
 	twilioRequestValidator = client.NewRequestValidator(config.TwilioAuthToken)
+	accountsAPI = auth.NewAccountsAPI(config.AccountsURL, config.InternalKey)
 	switch config.DBDriver {
 	case "mysql":
 		log.Info("Database set to MySQL")

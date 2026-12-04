@@ -19,9 +19,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 package sqlite
 
 import (
-	"chronokeep/results/auth"
 	"chronokeep/results/database"
-	"chronokeep/results/types"
 	"chronokeep/results/util"
 
 	"context"
@@ -105,35 +103,6 @@ func (s *SQLite) Setup(config *util.Config) error {
 		}
 	}
 
-	// Check if there's an account created.
-	accounts, err := s.GetAccounts()
-	if err != nil {
-		return fmt.Errorf("error checking for account: %v", err)
-	}
-	if len(accounts) < 1 {
-		log.Info("Creating admin user.")
-		if config.AdminName == "" || config.AdminEmail == "" || config.AdminPass == "" {
-			return errors.New("admin account doesn't exist and proper credentions have not been supplied")
-		}
-		acc := types.Account{
-			Name:     config.AdminName,
-			Email:    config.AdminEmail,
-			Password: config.AdminPass,
-			Type:     "admin",
-		}
-		err = s.validate.Struct(acc)
-		if err != nil {
-			return fmt.Errorf("error validating base admin account on setup: %v", err)
-		}
-		acc.Password, err = auth.HashPassword(config.AdminPass)
-		if err != nil {
-			return fmt.Errorf("error hashing admin account password on setup: %v", err)
-		}
-		_, err = s.AddAccount(acc)
-		if err != nil {
-			return fmt.Errorf("error adding admin account on setup: %v", err)
-		}
-	}
 	return nil
 }
 
@@ -219,10 +188,12 @@ func (s *SQLite) createTables() error {
 				"account_refresh_token VARCHAR(1000) NOT NULL DEFAULT '', " +
 				"account_locked_until INTEGER NOT NULL DEFAULT 0, " +
 				"account_lockouts INT NOT NULL DEFAULT 0, " +
+				"account_auth_id BIGINT DEFAULT NULL, " +
 				"account_created_at DATETIME DEFAULT CURRENT_TIMESTAMP, " +
 				"account_updated_at DATETIME DEFAULT CURRENT_TIMESTAMP," +
 				"account_deleted BOOL DEFAULT FALSE, " +
-				"UNIQUE(account_email)" +
+				"UNIQUE(account_email), " +
+				"UNIQUE(account_auth_id)" +
 				");",
 		},
 		// KEY TABLE
@@ -374,6 +345,7 @@ func (s *SQLite) createTables() error {
 				"apparel VARCHAR(150) NOT NULL DEFAULT '', " +
 				"mobile VARCHAR(15) NOT NULL DEFAULT '', " +
 				"updated_at BIGINT NOT NULL DEFAULT 0, " +
+				"duplicate_bib SMALLINT NOT NULL DEFAULT 0, " +
 				"CONSTRAINT one_participant UNIQUE (event_year_id, alternate_id), " +
 				"FOREIGN KEY (event_year_id) REFERENCES event_year(event_year_id)" +
 				");",
@@ -1062,6 +1034,41 @@ func (s *SQLite) updateTables(oldVersion, newVersion int) error {
 			{
 				name:  "AddAccountLockouts",
 				query: "ALTER TABLE account ADD COLUMN account_lockouts INT NOT NULL DEFAULT 0;",
+			},
+		}
+		for _, q := range queries {
+			_, err := tx.ExecContext(
+				ctx,
+				q.query,
+			)
+			if err != nil {
+				tx.Rollback()
+				return fmt.Errorf("error updating from version %d to %d in query %s: %v", oldVersion, newVersion, q.name, err)
+			}
+		}
+	}
+	if oldVersion < 22 && newVersion >= 22 {
+		log.Info("Updating to database version 22.")
+		_, err := tx.ExecContext(
+			ctx,
+			"ALTER TABLE participant ADD COLUMN duplicate_bib SMALLINT NOT NULL DEFAULT 0;",
+		)
+		if err != nil {
+			tx.Rollback()
+			return fmt.Errorf("error updating from version %d to %d in query %s: %v", oldVersion, newVersion, "AddParticipantDuplicateBib", err)
+		}
+	}
+	if oldVersion < 23 && newVersion >= 23 {
+		log.Info("Updating to database version 23.")
+		// Logging in moved to the accounts API. Each account here is tied to its account there by id.
+		queries := []myQuery{
+			{
+				name:  "AddAccountAuthID",
+				query: "ALTER TABLE account ADD COLUMN account_auth_id BIGINT DEFAULT NULL;",
+			},
+			{
+				name:  "AddAccountAuthIDIndex",
+				query: "CREATE UNIQUE INDEX IF NOT EXISTS account_auth_id_unique ON account(account_auth_id);",
 			},
 		}
 		for _, q := range queries {

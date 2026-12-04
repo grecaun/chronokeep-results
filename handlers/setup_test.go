@@ -28,7 +28,6 @@ import (
 	"testing"
 	"time"
 
-	"golang.org/x/crypto/bcrypt"
 )
 
 func setupTests(t *testing.T) (SetupVariables, func(t *testing.T)) {
@@ -43,8 +42,7 @@ func setupTests(t *testing.T) (SetupVariables, func(t *testing.T)) {
 		DBDriver:   "sqlite3",
 	}
 	database.Setup(config)
-	// Failed logins would otherwise take two seconds each.
-	loginFailureTime = 0
+	accountsAPI = newFakeAccounts()
 	t.Log("Setting up config variables to export.")
 	output := SetupVariables{
 		testPassword1: "amazingpassword",
@@ -65,37 +63,31 @@ func setupTests(t *testing.T) (SetupVariables, func(t *testing.T)) {
 			Name:     "John Smith",
 			Email:    "j@test.com",
 			Type:     "admin",
-			Password: testHashPassword(output.testPassword1),
 		},
 		{
 			Name:     "Jerry Garcia",
 			Email:    "jgarcia@test.com",
 			Type:     "free",
-			Password: testHashPassword(output.testPassword1),
 		},
 		{
 			Name:     "Rose MacDonald",
 			Email:    "rose2004@test.com",
 			Type:     "paid",
-			Password: testHashPassword(output.testPassword2),
 		},
 		{
 			Name:     "Registration",
 			Email:    "registration@test.com",
 			Type:     "registration",
-			Password: testHashPassword(output.testPassword2),
 		},
 		{
 			Name:     "Registration2",
 			Email:    "registration2@test.com",
 			Type:     "registration",
-			Password: testHashPassword(output.testPassword2),
 		},
 		{
 			Name:     "Registration3",
 			Email:    "registration3@test.com",
 			Type:     "registration",
-			Password: testHashPassword(output.testPassword2),
 		},
 	} {
 		database.AddAccount(account)
@@ -977,13 +969,6 @@ func setupTests(t *testing.T) (SetupVariables, func(t *testing.T)) {
 		}
 		t.Log("Cleanup successful.")
 	}
-}
-
-// testHashPassword hashes with the minimum bcrypt cost to keep tests fast. Verification
-// works the same regardless of cost.
-func testHashPassword(pass string) string {
-	hash, _ := bcrypt.GenerateFromPassword([]byte(pass), bcrypt.MinCost)
-	return string(hash)
 }
 
 type SetupVariables struct {

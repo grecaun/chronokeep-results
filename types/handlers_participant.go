@@ -30,15 +30,19 @@ type GetParticipantsResponse struct {
 }
 
 // UpdateParticipantResponse Struct used for the response of an Update Participants request.
+// Warnings say who else has a bib that was saved anyway, or that a second entry was made for
+// someone sent again with a new bib.
 type UpdateParticipantResponse struct {
 	Participant Participant   `json:"participant"`
 	Updated     []Participant `json:"updated_participants"`
+	Warnings    []string      `json:"warnings"`
 }
 
 // UpdateParticipantsResponse Struct used for the response of an Update Participants request.
 type UpdateParticipantsResponse struct {
 	Participants []Participant `json:"participants"`
 	Updated      []Participant `json:"updated_participants"`
+	Warnings     []string      `json:"warnings"`
 }
 
 // AddResultsResponse Struct used for the response to an Add/Update/Delete Participants request.

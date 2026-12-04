@@ -24,27 +24,19 @@ import (
 
 	"github.com/labstack/echo/v5"
 	"github.com/labstack/echo/v5/middleware"
-	"golang.org/x/crypto/bcrypt"
 )
 
 const (
-	// loginRate is how many login or refresh requests an IP address can make each second once its
-	// burst is used up: one every six seconds, so ten a minute.
+	// loginRate is how many requests an IP address can make each second to a rate limited route once
+	// its burst is used up: one every six seconds, so ten a minute.
 	loginRate = 1.0 / 6.0
 	// loginBurst is how many requests an IP address can make at once before it's slowed down.
 	loginBurst = 10
 )
 
-// loginRateLimiter limits how often each IP address can try to log in or refresh a token. Each
-// login with a real email costs about a second of bcrypt work, so without a limit a stream of
-// guesses could tie up the server, and many guesses could be sent at once before an account locks.
-func loginRateLimiter() echo.MiddlewareFunc {
-	return rateLimiter("Too Many Login Attempts")
-}
-
 // rateLimiter limits how often each IP address can use the routes it's added to, to loginBurst at once
-// and then loginRate each second. Each call has its own count. The IP comes from the connection itself
-// (Echo's default), not X-Forwarded-For, so it can't be faked.
+// and then loginRate each second. Each call has its own count. The IP comes from ClientIP, so
+// clients behind nginx are counted apart but nobody else can fake theirs with X-Forwarded-For.
 func rateLimiter(message string) echo.MiddlewareFunc {
 	return middleware.RateLimiterWithConfig(middleware.RateLimiterConfig{
 		Store: middleware.NewRateLimiterMemoryStoreWithConfig(middleware.RateLimiterMemoryStoreConfig{
@@ -56,14 +48,4 @@ func rateLimiter(message string) echo.MiddlewareFunc {
 			return getAPIError(c, http.StatusTooManyRequests, message, err)
 		},
 	})
-}
-
-// dummyPasswordHash is checked against when a login's email doesn't match an account, so the
-// response takes as long as a wrong password for a real account. Without it, how quickly a login
-// failed would show whether the email has an account. It uses the same cost as stored passwords.
-var dummyPasswordHash, _ = bcrypt.GenerateFromPassword([]byte("not a real account password"), 14)
-
-// spendPasswordCheck does the same bcrypt work as checking a real password, and ignores the result.
-func spendPasswordCheck(password string) {
-	_ = bcrypt.CompareHashAndPassword(dummyPasswordHash, []byte(password))
 }

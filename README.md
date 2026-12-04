@@ -7,7 +7,8 @@ race is running.
 ## API
 
 Most requests are authorized with an API key, sent as `Authorization: Bearer <key>`.
-Account management uses the token from `POST /account/login` instead.
+The account routes use an access token from the Chronokeep accounts API instead (see
+[Accounts](#accounts)).
 
 | Group | Routes |
 |---|---|
@@ -18,7 +19,7 @@ Account management uses the token from `POST /account/login` instead.
 | Distances, segments, bib chips | `/distances`, `/segments`, `/bibchips`, and `add`, `delete` for each |
 | SMS | `/sms`, `/sms/add`, `/sms/remove`, `/twilio`, `/blocked/phones/...`, `/blocked/emails/...` |
 | Registration | `/r/event`, `/r/event-year`, `/r/participants` and their `add`, `update`, `delete` routes |
-| Accounts and keys | `/account/...`, `/key/...` |
+| Accounts and keys | `/account`, `/account/all`, `/account/link`, `/account/unlink`, `/key/...` |
 | Health | `/health` |
 
 Names and phone numbers are only given to write or delete keys, never read keys, since read keys
@@ -28,13 +29,41 @@ are built into public pages like the results website:
 - `GET /blocked/phones/get` and `GET /blocked/emails/get` need a write or delete key from any
   account.
 
+### Registration bibs
+
+Registration devices can have poor service and be behind on what others have done, so the
+registration routes (`/r/participants/add`, `update`, `add-many` and `update-many`) save what
+they're sent even when a bib clashes, and say what happened in the response's `warnings` list:
+
+- **A bib someone else has** is saved anyway. The later entry is marked with `duplicate_bib: true`
+  and the warning says who else has it ("Bib 6 is already assigned to Jane Smith."). An entry is the
+  later one if someone outside the request, or earlier in it, already has the bib. Saving it again
+  with a bib nobody else has clears the mark.
+- **Adding someone again with a different bib** (`add` and `add-many`) keeps their entry and bib as
+  they are, and saves a second entry for them with the new bib, its own id (`<id>-bib-<bib>`) and
+  `duplicate_bib: true`. The warning says so ("Jane Smith already has bib 5, so a second entry was
+  saved for them with bib 7."). Sending the same thing again updates that second entry instead of
+  making another. Someone who had no bib is just given the new one. From `add`, the response's
+  `participant` is the second entry.
+
+Bibs are compared ignoring case and spaces, and an empty bib never clashes. The `-many` routes
+compare everyone as they'll be once the request is saved, so two people can swap bibs in one
+request. Someone added without an id is given a unique one. `duplicate_bib` comes back with every
+participant, so Chronokeep desktop can see which entries to sort out.
+
+`POST /participants/add`, which Chronokeep desktop uploads to, doesn't do any of this: desktop's
+list is the one that counts. Adding someone who's already there through it updates them but keeps
+their bib, and clears `duplicate_bib`.
+
 ### Unsubscribing and text alerts
 
 Anyone can add an email to the blocked list with `POST /blocked/emails/add`, which is how the
 unsubscribe link in emails works. The answer has a `token` that lets that email be taken off the
 list again with `POST /blocked/emails/unblock` for the next 24 hours, so someone who unsubscribed
 by mistake can undo it. Otherwise unblocking needs a write or delete key. The tokens are signed with
-`SECRET_KEY`. The add and unblock routes have the same per-IP limit as logins.
+`SECRET_KEY`. Each IP address can make 10 requests to the add and unblock routes at once, then one
+every 6 seconds; anything more gets a 429. The IP is found the same way as for probe bans
+(see below), so clients behind nginx are counted apart and nobody can fake theirs.
 
 Signing up for text alerts (`/sms/add` and `/sms/remove`) is turned off and answers 503, because
 anyone could sign up a phone number without its owner agreeing. It'll come back once a number has
@@ -71,14 +100,10 @@ Settings come from environment variables, or from a `.env` file in the working d
 | `VERSION` | | `production` for production. Anything else runs in development mode, which logs request and response bodies (with secrets hidden) and doesn't require SSL to Postgres. |
 | `AUTOTLS` | | `enabled` to serve HTTPS with a Let's Encrypt certificate. |
 | `DOMAIN` | With `AUTOTLS` | The domain the certificate is for. |
-| `SECRET_KEY` | Yes | Signs account tokens. At least 20 characters. |
-| `REFRESH_KEY` | Yes | Signs refresh tokens. At least 20 characters. |
-| `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASS` | First run | Used to create the first admin account when there are no accounts. |
+| `SECRET_KEY` | Yes | Signs the tokens for taking an email off the blocked list. At least 20 characters. |
+| `ACCOUNTS_URL` | Yes | The accounts API's internal address, such as `http://127.0.0.1:8114`. |
+| `INTERNAL_KEY` | Yes | The accounts API's `INTERNAL_KEY`. At least 20 characters. |
 | `TWILIO_AUTH_TOKEN`, `TWILIO_RESPONSE_WEBHOOK_URL` | For SMS | Twilio settings for text message alerts. |
-| `SMTP_HOST`, `SMTP_PORT` | | Mail server for alerts, such as an account being locked again and again. `SMTP_PORT` defaults to `587`, which must support STARTTLS. Without `SMTP_HOST`, alerts are only logged. |
-| `SMTP_USER`, `SMTP_PASSWORD` | | Mail server login. |
-| `SMTP_FROM` | | The address alerts come from. Defaults to `SMTP_USER`. |
-| `ALERT_EMAIL` | | Also gets every alert. |
 | `BAN_ALLOWLIST` | | IPs or CIDRs, separated by commas, that are never banned for probing (see below). |
 
 ## Running
@@ -108,24 +133,25 @@ Root's crontab:
 
 ## Security
 
-### Logins
+### Accounts
 
-Each IP address can make 10 requests to `/account/login` and `/account/refresh` at once, then one
-every 6 seconds; anything more gets a 429. The IP comes from the connection, not
-`X-Forwarded-For`, so it can't be faked.
+Logging in, refreshing tokens, passwords, locking and adding or changing accounts all happen in the
+Chronokeep accounts API, so the same login works here and on remote. Results has no login routes.
 
-Five wrong passwords in a row lock an account, admin accounts included, for 15 minutes. Each lock
-after that, without a successful login in between, is twice as long as the last (30 minutes, an
-hour, and so on), up to a day. When a lock runs out the account can log in again, and a successful
-login resets the count. An admin can still unlock an account early. Logins for the same account are
-checked one at a time, so guesses sent together can't all be checked before the lock lands.
+Each request to an account route sends its access token to the accounts API's internal `/verify`,
+which says whose token it is and what type of account (`admin`, `free`, `paid` or `registration`)
+it is on results. Results keeps its own row for each account, since events and keys belong to it.
+The first time an account is seen it's matched to the row with the same email, so accounts from
+before the accounts API keep their events and keys, and from then on its name, email and type are
+copied from the accounts API on each request. An account the accounts API has that results hasn't
+seen yet is added when it first logs in or is linked.
 
-From the third lock in a row, each lock is logged as a warning and, if `SMTP_HOST` is set, emailed
-to the account and to `ALERT_EMAIL`.
+If the accounts API turns down `INTERNAL_KEY`, results logs it as an error rather than treating it
+as a bad token. Account routes answer 401 while the accounts API can't be reached; API keys keep
+working.
 
-Every failed login, whether the email has no account, the password is wrong or the account is
-locked, answers `Invalid Credentials` after 2 seconds, so neither the answer nor the time it takes
-shows which emails have accounts or which accounts are locked.
+The old password and token columns are left in the account table, since the accounts API's
+`-import` reads passwords from them.
 
 ### Development logging
 
@@ -149,8 +175,9 @@ such request from an IP gets a 404 and bans that IP for 24 hours; while banned, 
 for everything. Bans are checked before routing and request logging, and kept in memory, so a
 restart clears them.
 
-- The IP comes from the connection itself, not `X-Forwarded-For`, so it can't be faked to get
-  another address banned.
+- The IP is the connection's, except that a connection from the loopback address (nginx) uses
+  the `X-Forwarded-For` nginx sets. Anyone else's `X-Forwarded-For` is ignored, so it can't be
+  faked to get another address banned.
 - Loopback, private and link-local addresses are never banned, and neither is anything in
   `BAN_ALLOWLIST`. Add race venues and timing networks there: one infected device on a venue's
   shared Wi-Fi could otherwise get the venue's address banned, timers included.

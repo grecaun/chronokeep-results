@@ -33,19 +33,16 @@ func setupEventTests() {
 				Name:     "John Smith",
 				Email:    "j@test.com",
 				Type:     "admin",
-				Password: testHashPassword("password"),
 			},
 			{
 				Name:     "Rose MacDonald",
 				Email:    "rose2004@test.com",
 				Type:     "paid",
-				Password: testHashPassword("password"),
 			},
 			{
 				Name:     "Tia Johnson",
 				Email:    "tiatheway@test.com",
 				Type:     "free",
-				Password: testHashPassword("password"),
 			},
 		}
 	}
@@ -442,7 +439,6 @@ func TestGetAccountEvents(t *testing.T) {
 			Name:     "Registration",
 			Email:    "registration@test.com",
 			Type:     "registration",
-			Password: testHashPassword("password"),
 		})
 	_ = db.LinkAccounts(*account1, *registration)
 	event1 := types.Event{

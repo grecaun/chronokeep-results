@@ -59,8 +59,9 @@ func (p *Postgres) AddParticipants(eventYearID int64, participants []types.Parti
 				"apparel, "+
 				"sms_enabled, "+
 				"mobile, "+
-				"updated_at"+
-				") VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) "+
+				"updated_at, "+
+				"duplicate_bib"+
+				") VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) "+
 				"ON CONFLICT (event_year_id, alternate_id) DO UPDATE SET "+
 				"first=$3, "+
 				"last=$4, "+
@@ -73,7 +74,8 @@ func (p *Postgres) AddParticipants(eventYearID int64, participants []types.Parti
 				"apparel=$11, "+
 				"sms_enabled=$12, "+
 				"mobile=$13, "+
-				"updated_at=$14 "+
+				"updated_at=$14, "+
+				"duplicate_bib=$15 "+
 				"RETURNING (participant_id);",
 			eventYearID,
 			participant.Bib,
@@ -89,6 +91,7 @@ func (p *Postgres) AddParticipants(eventYearID int64, participants []types.Parti
 			participant.SMSInt(),
 			participant.Mobile,
 			participant.UpdatedAt,
+			participant.DuplicateInt(),
 		).Scan(&id)
 		if err != nil {
 			tx.Rollback(ctx)
@@ -109,6 +112,7 @@ func (p *Postgres) AddParticipants(eventYearID int64, participants []types.Parti
 			SMSEnabled:  participant.SMSEnabled,
 			Mobile:      participant.Mobile,
 			UpdatedAt:   participant.UpdatedAt,
+			Duplicate:   participant.Duplicate,
 		})
 	}
 	err = tx.Commit(ctx)
@@ -133,7 +137,7 @@ func (p *Postgres) GetParticipants(eventYearID int64, limit, page int, updated_a
 		if updated_after != nil && *updated_after >= 0 {
 			res, err = db.Query(
 				ctx,
-				"SELECT participant_id, bib, first, last, birthdate, gender, age_group, distance, anonymous, alternate_id, apparel, sms_enabled, mobile, updated_at "+
+				"SELECT participant_id, bib, first, last, birthdate, gender, age_group, distance, anonymous, alternate_id, apparel, sms_enabled, mobile, updated_at, duplicate_bib "+
 					"FROM participant WHERE event_year_id=$1 AND updated_at>=$2 ORDER BY distance ASC, last ASC, first ASC LIMIT $3 OFFSET $4;",
 				eventYearID,
 				*updated_after,
@@ -143,7 +147,7 @@ func (p *Postgres) GetParticipants(eventYearID int64, limit, page int, updated_a
 		} else {
 			res, err = db.Query(
 				ctx,
-				"SELECT participant_id, bib, first, last, birthdate, gender, age_group, distance, anonymous, alternate_id, apparel, sms_enabled, mobile, updated_at "+
+				"SELECT participant_id, bib, first, last, birthdate, gender, age_group, distance, anonymous, alternate_id, apparel, sms_enabled, mobile, updated_at, duplicate_bib "+
 					"FROM participant WHERE event_year_id=$1 ORDER BY distance ASC, last ASC, first ASC LIMIT $2 OFFSET $3;",
 				eventYearID,
 				limit,
@@ -154,7 +158,7 @@ func (p *Postgres) GetParticipants(eventYearID int64, limit, page int, updated_a
 		if updated_after != nil && *updated_after >= 0 {
 			res, err = db.Query(
 				ctx,
-				"SELECT participant_id, bib, first, last, birthdate, gender, age_group, distance, anonymous, alternate_id, apparel, sms_enabled, mobile, updated_at "+
+				"SELECT participant_id, bib, first, last, birthdate, gender, age_group, distance, anonymous, alternate_id, apparel, sms_enabled, mobile, updated_at, duplicate_bib "+
 					"FROM participant WHERE event_year_id=$1 AND updated_at>=$2;",
 				eventYearID,
 				*updated_after,
@@ -162,7 +166,7 @@ func (p *Postgres) GetParticipants(eventYearID int64, limit, page int, updated_a
 		} else {
 			res, err = db.Query(
 				ctx,
-				"SELECT participant_id, bib, first, last, birthdate, gender, age_group, distance, anonymous, alternate_id, apparel, sms_enabled, mobile, updated_at "+
+				"SELECT participant_id, bib, first, last, birthdate, gender, age_group, distance, anonymous, alternate_id, apparel, sms_enabled, mobile, updated_at, duplicate_bib "+
 					"FROM participant WHERE event_year_id=$1;",
 				eventYearID,
 			)
@@ -177,6 +181,7 @@ func (p *Postgres) GetParticipants(eventYearID int64, limit, page int, updated_a
 		var participant types.Participant
 		var anonymous int
 		var sms int
+		var duplicate int
 		err := res.Scan(
 			&participant.Identifier,
 			&participant.Bib,
@@ -192,8 +197,10 @@ func (p *Postgres) GetParticipants(eventYearID int64, limit, page int, updated_a
 			&sms,
 			&participant.Mobile,
 			&participant.UpdatedAt,
+			&duplicate,
 		)
 		participant.Anonymous = anonymous != 0
+		participant.Duplicate = duplicate != 0
 		participant.SMSEnabled = sms != 0
 		if err != nil {
 			return nil, fmt.Errorf("error getting participant: %v", err)
@@ -279,6 +286,7 @@ func (p *Postgres) UpdateParticipant(eventYearID int64, participant types.Partic
 		Apparel:     participant.Apparel,
 		Mobile:      participant.Mobile,
 		UpdatedAt:   participant.UpdatedAt,
+		Duplicate:   participant.Duplicate,
 	}
 	err = tx.QueryRow(
 		ctx,
@@ -294,8 +302,9 @@ func (p *Postgres) UpdateParticipant(eventYearID int64, participant types.Partic
 			"apparel=$9, "+
 			"sms_enabled=$10, "+
 			"mobile=$11, "+
-			"updated_at=$12 "+
-			"WHERE event_year_id=$13 AND alternate_id=$14 RETURNING (participant_id);",
+			"updated_at=$12, "+
+			"duplicate_bib=$13 "+
+			"WHERE event_year_id=$14 AND alternate_id=$15 RETURNING (participant_id);",
 		participant.Bib,
 		participant.First,
 		participant.Last,
@@ -308,6 +317,7 @@ func (p *Postgres) UpdateParticipant(eventYearID int64, participant types.Partic
 		participant.SMSInt(),
 		participant.Mobile,
 		participant.UpdatedAt,
+		participant.DuplicateInt(),
 		eventYearID,
 		participant.AlternateId,
 	).Scan(&output.Identifier)
@@ -352,6 +362,7 @@ func (p *Postgres) UpdateParticipants(eventYearID int64, participants []types.Pa
 			Apparel:     participant.Apparel,
 			Mobile:      participant.Mobile,
 			UpdatedAt:   participant.UpdatedAt,
+			Duplicate:   participant.Duplicate,
 		}
 		err = tx.QueryRow(
 			ctx,
@@ -367,8 +378,9 @@ func (p *Postgres) UpdateParticipants(eventYearID int64, participants []types.Pa
 				"apparel=$9, "+
 				"sms_enabled=$10, "+
 				"mobile=$11, "+
-				"updated_at=$12 "+
-				"WHERE event_year_id=$13 AND alternate_id=$14 RETURNING (participant_id);",
+				"updated_at=$12, "+
+				"duplicate_bib=$13 "+
+				"WHERE event_year_id=$14 AND alternate_id=$15 RETURNING (participant_id);",
 			participant.Bib,
 			participant.First,
 			participant.Last,
@@ -381,6 +393,7 @@ func (p *Postgres) UpdateParticipants(eventYearID int64, participants []types.Pa
 			participant.SMSInt(),
 			participant.Mobile,
 			participant.UpdatedAt,
+			participant.DuplicateInt(),
 			eventYearID,
 			participant.AlternateId,
 		).Scan(&tmp.Identifier)

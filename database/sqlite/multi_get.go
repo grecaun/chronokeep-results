@@ -38,7 +38,7 @@ func (s *SQLite) GetAccountAndEvent(slug string) (*types.MultiGet, error) {
 	res, err := db.QueryContext(
 		ctx,
 		"SELECT "+
-			"account_id, account_name, account_email, account_type, account_locked, "+
+			"account_id, account_name, account_email, account_type, COALESCE(account_auth_id, 0), "+
 			"event_id, event_name, slug, website, image, contact_email, access_restricted, event_type, cert_name "+
 			"FROM account NATURAL JOIN event WHERE account_deleted=FALSE AND event_deleted=FALSE and slug=?",
 		slug,
@@ -57,7 +57,7 @@ func (s *SQLite) GetAccountAndEvent(slug string) (*types.MultiGet, error) {
 			&outVal.Account.Name,
 			&outVal.Account.Email,
 			&outVal.Account.Type,
-			&outVal.Account.Locked,
+			&outVal.Account.AuthIdentifier,
 			&outVal.Event.Identifier,
 			&outVal.Event.Name,
 			&outVal.Event.Slug,
@@ -90,7 +90,7 @@ func (s *SQLite) GetAccountEventAndYear(slug, year string) (*types.MultiGet, err
 		res, err = db.QueryContext(
 			ctx,
 			"SELECT "+
-				"account_id, account_name, account_email, account_type, account_locked, "+
+				"account_id, account_name, account_email, account_type, COALESCE(account_auth_id, 0), "+
 				"event_id, event_name, slug, website, image, contact_email, access_restricted, event_type, "+
 				"event_year_id, year, date_time, days_allowed, cert_name, ranking_type "+
 				"FROM account NATURAL JOIN event NATURAL JOIN event_year y INNER JOIN "+
@@ -102,7 +102,7 @@ func (s *SQLite) GetAccountEventAndYear(slug, year string) (*types.MultiGet, err
 		res, err = db.QueryContext(
 			ctx,
 			"SELECT "+
-				"account_id, account_name, account_email, account_type, account_locked, "+
+				"account_id, account_name, account_email, account_type, COALESCE(account_auth_id, 0), "+
 				"event_id, event_name, slug, website, image, contact_email, access_restricted, event_type, "+
 				"event_year_id, year, date_time, days_allowed, cert_name, ranking_type "+
 				"FROM account NATURAL JOIN event NATURAL JOIN event_year WHERE account_deleted=FALSE AND event_deleted=FALSE AND year_deleted=FALSE AND slug=? AND year=?",
@@ -125,7 +125,7 @@ func (s *SQLite) GetAccountEventAndYear(slug, year string) (*types.MultiGet, err
 			&outVal.Account.Name,
 			&outVal.Account.Email,
 			&outVal.Account.Type,
-			&outVal.Account.Locked,
+			&outVal.Account.AuthIdentifier,
 			&outVal.Event.Identifier,
 			&outVal.Event.Name,
 			&outVal.Event.Slug,
@@ -251,7 +251,7 @@ func (s *SQLite) GetKeyAndAccount(key string) (*types.MultiKey, error) {
 	res, err := db.QueryContext(
 		ctx,
 		"SELECT "+
-			"account_id, account_name, account_email, account_type, account_locked, "+
+			"account_id, account_name, account_email, account_type, COALESCE(account_auth_id, 0), "+
 			"key_value, key_type, allowed_hosts, valid_until "+
 			"FROM account NATURAL JOIN api_key WHERE account_deleted=FALSE AND key_deleted=FALSE AND key_value=?",
 		key,
@@ -270,7 +270,7 @@ func (s *SQLite) GetKeyAndAccount(key string) (*types.MultiKey, error) {
 			&outVal.Account.Name,
 			&outVal.Account.Email,
 			&outVal.Account.Type,
-			&outVal.Account.Locked,
+			&outVal.Account.AuthIdentifier,
 			&outVal.Key.Value,
 			&outVal.Key.Type,
 			&outVal.Key.AllowedHosts,

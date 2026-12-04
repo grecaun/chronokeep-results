@@ -20,37 +20,22 @@ package types
 
 import (
 	"errors"
-	"time"
 
 	"github.com/go-playground/validator/v10"
-	"golang.org/x/crypto/bcrypt"
 )
 
 // Account is a structure holding information on accounts that have access
-// to this module
+// to this module. Logging in, passwords and locking accounts are handled by the
+// accounts API; this is the copy results keeps so events, keys and links have an
+// account to belong to.
 type Account struct {
-	Identifier        int64  `json:"-"`
-	Password          string `json:"-"`
-	Name              string `json:"name" validate:"required"`
-	Email             string `json:"email" validate:"email,required"`
-	Type              string `json:"type" validate:"required"`
-	Locked            bool   `json:"locked"`
-	WrongPassAttempts int    `json:"-"`
-	Token             string `json:"-"`
-	RefreshToken      string `json:"-"`
-	// LockedUntil is when a lock from too many wrong passwords ends, in Unix seconds.
-	LockedUntil int64 `json:"-"`
-	// Lockouts is how many times in a row the account has been locked without a successful login.
-	Lockouts int `json:"-"`
-}
-
-// CheckLock unlocks the account if its lock has run out. The stored lock stays until the next login
-// updates it, so this is called whenever an account is read.
-func (a *Account) CheckLock(now time.Time) {
-	if a.Locked && a.LockedUntil <= now.Unix() {
-		a.Locked = false
-		a.WrongPassAttempts = 0
-	}
+	Identifier int64 `json:"-"`
+	// AuthIdentifier is the account's id in the accounts API, or 0 if it hasn't logged in
+	// through the accounts API yet.
+	AuthIdentifier int64  `json:"-"`
+	Name           string `json:"name" validate:"required"`
+	Email          string `json:"email" validate:"email,required"`
+	Type           string `json:"type" validate:"required"`
 }
 
 // Equals is used to check if the fields of an Account other than the identifier are identical.
@@ -61,24 +46,6 @@ func (a *Account) Equals(other *Account) bool {
 	return a.Name == other.Name &&
 		a.Email == other.Email &&
 		a.Type == other.Type
-}
-
-// PasswordIsHashed is used to check if a password has been hashed for insert into the database.
-func (a *Account) PasswordIsHashed() bool {
-	err := bcrypt.CompareHashAndPassword([]byte(a.Password), []byte(""))
-	switch err.(type) {
-	case bcrypt.InvalidHashPrefixError:
-		return false
-	case nil:
-		// CompareHashAndPassword only returns nil if the password matches, empty string should NEVER be a correct password.
-		return false
-	default:
-		// Check for hash too short (i.e. starts with $ but not long enough to be a hash value)
-		if err.Error() == "crypto/bcrypt: hashedSecret too short to be a bcrypted password" {
-			return false
-		}
-	}
-	return true
 }
 
 // Validate Ensures that the struct is viable for entry into the database.

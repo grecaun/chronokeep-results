@@ -19,7 +19,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 package sqlite
 
 import (
-	"chronokeep/results/auth"
 	"chronokeep/results/database"
 	"chronokeep/results/types"
 	"chronokeep/results/util"
@@ -38,11 +37,6 @@ const (
 	dbPort     = 0
 	dbDriver   = "sqlite3"
 )
-
-func testHashPassword(pass string) string {
-	hash, _ := auth.HashPassword(pass)
-	return hash
-}
 
 func badTestSetup(t *testing.T) *SQLite {
 	t.Log("Setting up bad test variables.")
@@ -380,10 +374,12 @@ func TestUpgrade(t *testing.T) {
 		Name:     "John Smith",
 		Email:    "j@test.com",
 		Type:     "admin",
-		Password: testHashPassword("password"),
 	}
-	_, _ = db.AddAccount(*account1)
-	// The account table is still the old one, which GetAccount can't read, so get the ID straight from it.
+	// The account table is still the old one, which AddAccount and GetAccount can't use, so add it straight to the table.
+	_, err = db.db.Exec("INSERT INTO account(account_name, account_email, account_type, account_password) VALUES (?, ?, ?, ?);", account1.Name, account1.Email, account1.Type, "")
+	if err != nil {
+		t.Fatalf("Error adding account: %v", err)
+	}
 	err = db.db.QueryRow("SELECT account_id FROM account WHERE account_email=?;", account1.Email).Scan(&account1.Identifier)
 	if err != nil {
 		t.Fatalf("Error adding account: %v", err)
@@ -631,9 +627,6 @@ func getTestConfig() *util.Config {
 		DBUser:     dbUser,
 		DBPassword: dbPassword,
 		DBDriver:   dbDriver,
-		AdminEmail: "admin@test.com",
-		AdminName:  "tester number 1",
-		AdminPass:  "password",
 	}
 }
 

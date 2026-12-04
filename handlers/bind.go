@@ -59,10 +59,6 @@ func (h Handler) Bind(group *echo.Group) {
 	group.POST("/bibchips", h.GetBibChips)
 	group.POST("/bibchips/add", h.AddBibChips)
 	group.DELETE("/bibchips/delete", h.DeleteBibChips)
-	// Account Login
-	limiter := loginRateLimiter()
-	group.POST("/account/login", h.Login, limiter)
-	group.POST("/account/refresh", h.Refresh, limiter)
 	// Blocked/banned emails/phone numbers
 	blockedLimiter := rateLimiter("Too Many Requests")
 	group.POST("/blocked/phones/add", h.AddBannedPhone, blockedLimiter)
@@ -86,16 +82,9 @@ func (h Handler) Bind(group *echo.Group) {
 }
 
 func (h Handler) BindRestricted(group *echo.Group) {
-	// Account handlers
+	// Account handlers, logging in and managing accounts happen in the accounts API
 	group.POST("/account", h.GetAccount)
 	group.GET("/account/all", h.GetAccounts)
-	group.POST("/account/logout", h.Logout)
-	group.POST("/account/add", h.AddAccount)
-	group.PUT("/account/update", h.UpdateAccount)
-	group.PUT("/account/password", h.ChangePassword)
-	group.PUT("/account/email", h.ChangeEmail)
-	group.POST("/account/unlock", h.Unlock)
-	group.DELETE("/account/delete", h.DeleteAccount)
 	group.PUT("/account/link", h.LinkAccounts)
 	group.PUT("/account/unlink", h.UnlinkAccounts)
 	// Key handlers
