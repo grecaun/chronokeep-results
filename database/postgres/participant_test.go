@@ -877,9 +877,25 @@ func TestParticipantCheckedIn(t *testing.T) {
 	assert.NoError(t, err)
 	assert.True(t, checkedIn(third.AlternateId))
 
-	// an update can still take it back
+	// an update without it, as an older check-in page sends, leaves them checked in and says so
 	first.CheckedIn = false
-	_, err = db.UpdateParticipant(eventYear.Identifier, first)
-	assert.NoError(t, err)
-	assert.False(t, checkedIn(first.AlternateId))
+	part, err = db.UpdateParticipant(eventYear.Identifier, first)
+	if assert.NoError(t, err) {
+		assert.True(t, part.CheckedIn)
+	}
+	assert.True(t, checkedIn(first.AlternateId))
+	second.CheckedIn = false
+	parts, err = db.UpdateParticipants(eventYear.Identifier, []types.Participant{second})
+	if assert.NoError(t, err) && assert.Len(t, parts, 1) {
+		assert.True(t, parts[0].CheckedIn)
+	}
+	assert.True(t, checkedIn(second.AlternateId))
+
+	// someone who isn't checked in stays that way when updated without it
+	fourth := participants[3]
+	parts, err = db.UpdateParticipants(eventYear.Identifier, []types.Participant{fourth})
+	if assert.NoError(t, err) && assert.Len(t, parts, 1) {
+		assert.False(t, parts[0].CheckedIn)
+	}
+	assert.False(t, checkedIn(fourth.AlternateId))
 }

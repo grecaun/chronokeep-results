@@ -45,7 +45,7 @@ type Participant struct {
 	// when someone was added again with a different bib. It's the later of the two entries.
 	Duplicate bool `json:"duplicate_bib"`
 	// CheckedIn marks someone who's been checked in at the race. Once they are, sending them again
-	// without it through POST /participants/add doesn't undo it.
+	// without it, through an update or POST /participants/add, doesn't undo it.
 	CheckedIn bool `json:"checked_in"`
 }
 

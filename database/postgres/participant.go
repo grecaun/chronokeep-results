@@ -296,6 +296,7 @@ func (p *Postgres) UpdateParticipant(eventYearID int64, participant types.Partic
 		Duplicate:   participant.Duplicate,
 		CheckedIn:   participant.CheckedIn,
 	}
+	var checkedIn int
 	err = tx.QueryRow(
 		ctx,
 		"UPDATE participant SET "+
@@ -312,8 +313,8 @@ func (p *Postgres) UpdateParticipant(eventYearID int64, participant types.Partic
 			"mobile=$11, "+
 			"updated_at=$12, "+
 			"duplicate_bib=$13, "+
-			"checked_in=$14 "+
-			"WHERE event_year_id=$15 AND alternate_id=$16 RETURNING (participant_id);",
+			"checked_in=GREATEST(checked_in, $14) "+
+			"WHERE event_year_id=$15 AND alternate_id=$16 RETURNING participant_id, checked_in;",
 		participant.Bib,
 		participant.First,
 		participant.Last,
@@ -330,11 +331,13 @@ func (p *Postgres) UpdateParticipant(eventYearID int64, participant types.Partic
 		participant.CheckedInInt(),
 		eventYearID,
 		participant.AlternateId,
-	).Scan(&output.Identifier)
+	).Scan(&output.Identifier, &checkedIn)
 	if err != nil {
 		tx.Rollback(ctx)
 		return nil, fmt.Errorf("error adding participant to database: %v", err)
 	}
+	// what was saved, since an update can't take back a check-in
+	output.CheckedIn = checkedIn != 0
 	err = tx.Commit(ctx)
 	if err != nil {
 		tx.Rollback(ctx)
@@ -375,6 +378,7 @@ func (p *Postgres) UpdateParticipants(eventYearID int64, participants []types.Pa
 			Duplicate:   participant.Duplicate,
 			CheckedIn:   participant.CheckedIn,
 		}
+		var checkedIn int
 		err = tx.QueryRow(
 			ctx,
 			"UPDATE participant SET "+
@@ -391,8 +395,8 @@ func (p *Postgres) UpdateParticipants(eventYearID int64, participants []types.Pa
 				"mobile=$11, "+
 				"updated_at=$12, "+
 				"duplicate_bib=$13, "+
-				"checked_in=$14 "+
-				"WHERE event_year_id=$15 AND alternate_id=$16 RETURNING (participant_id);",
+				"checked_in=GREATEST(checked_in, $14) "+
+				"WHERE event_year_id=$15 AND alternate_id=$16 RETURNING participant_id, checked_in;",
 			participant.Bib,
 			participant.First,
 			participant.Last,
@@ -409,11 +413,13 @@ func (p *Postgres) UpdateParticipants(eventYearID int64, participants []types.Pa
 			participant.CheckedInInt(),
 			eventYearID,
 			participant.AlternateId,
-		).Scan(&tmp.Identifier)
+		).Scan(&tmp.Identifier, &checkedIn)
 		if err != nil {
 			tx.Rollback(ctx)
 			return nil, fmt.Errorf("error adding participant to database: %v", err)
 		}
+		// what was saved, since an update can't take back a check-in
+		tmp.CheckedIn = checkedIn != 0
 		output = append(output, tmp)
 	}
 	err = tx.Commit(ctx)

@@ -339,7 +339,7 @@ func (m *MySQL) UpdateParticipant(eventYearID int64, participant types.Participa
 			"mobile=?, "+
 			"updated_at=?, "+
 			"duplicate_bib=?, "+
-			"checked_in=? "+
+			"checked_in=GREATEST(checked_in, ?) "+
 			"WHERE event_year_id=? AND alternate_id=?;",
 		participant.Bib,
 		participant.First,
@@ -364,7 +364,7 @@ func (m *MySQL) UpdateParticipant(eventYearID int64, participant types.Participa
 	}
 	res, err := tx.QueryContext(
 		ctx,
-		"SELECT participant_id FROM participant WHERE event_year_id=? AND alternate_id=?;",
+		"SELECT participant_id, checked_in FROM participant WHERE event_year_id=? AND alternate_id=?;",
 		eventYearID,
 		participant.AlternateId,
 	)
@@ -391,9 +391,13 @@ func (m *MySQL) UpdateParticipant(eventYearID int64, participant types.Participa
 		CheckedIn:   participant.CheckedIn,
 	}
 	if res.Next() {
+		var checkedIn int
 		res.Scan(
 			&output.Identifier,
+			&checkedIn,
 		)
+		// what was saved, since an update can't take back a check-in
+		output.CheckedIn = checkedIn != 0
 	} else {
 		tx.Rollback()
 		return nil, fmt.Errorf("participant not found after add: %v", err)
@@ -437,7 +441,7 @@ func (m *MySQL) UpdateParticipants(eventYearID int64, participants []types.Parti
 				"mobile=?, "+
 				"updated_at=?, "+
 				"duplicate_bib=?, "+
-				"checked_in=? "+
+				"checked_in=GREATEST(checked_in, ?) "+
 				"WHERE event_year_id=? AND alternate_id=?;",
 			participant.Bib,
 			participant.First,
@@ -479,18 +483,21 @@ func (m *MySQL) UpdateParticipants(eventYearID int64, participants []types.Parti
 		}
 		// QueryRowContext closes its rows once scanned, so they aren't left open on the
 		// transaction's connection while the next participant is updated.
+		var checkedIn int
 		err = tx.QueryRowContext(
 			ctx,
-			"SELECT participant_id FROM participant WHERE event_year_id=? AND alternate_id=?;",
+			"SELECT participant_id, checked_in FROM participant WHERE event_year_id=? AND alternate_id=?;",
 			eventYearID,
 			participant.AlternateId,
-		).Scan(&tmp.Identifier)
+		).Scan(&tmp.Identifier, &checkedIn)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("participant not found after add: %v", participant.AlternateId)
 		}
 		if err != nil {
 			return nil, fmt.Errorf("error retrieving participant_id: %v", err)
 		}
+		// what was saved, since an update can't take back a check-in
+		tmp.CheckedIn = checkedIn != 0
 		output = append(output, tmp)
 	}
 	err = tx.Commit()

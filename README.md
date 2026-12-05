@@ -59,9 +59,9 @@ their bib, and clears `duplicate_bib`.
 
 Each participant has `checked_in`, which is true once they've been checked in at the race. The
 check-in page and the registration app send it with everyone they save, so anyone saved there is
-checked in. The registration routes save it as it's sent, so it can be taken back there too. Through
-`POST /participants/add` it can only be turned on: sending someone again without it, as Chronokeep
-desktop does with its own list, leaves them checked in. Added in database version 25.
+checked in. It can only be turned on: sending someone again without it, through the registration
+routes or `POST /participants/add` (as Chronokeep desktop does with its own list), leaves them
+checked in, and the registration routes send back that they still are. Added in database version 25.
 
 ### Unsubscribing and text alerts
 
