@@ -377,6 +377,7 @@ func (p *Postgres) createTables() error {
 				"mobile VARCHAR(15) NOT NULL DEFAULT '', " +
 				"updated_at BIGINT NOT NULL DEFAULT 0, " +
 				"duplicate_bib SMALLINT NOT NULL DEFAULT 0, " +
+				"checked_in SMALLINT NOT NULL DEFAULT 0, " +
 				"CONSTRAINT one_participant UNIQUE (event_year_id, alternate_id), " +
 				"FOREIGN KEY (event_year_id) REFERENCES event_year(event_year_id), " +
 				"PRIMARY KEY (participant_id)" +
@@ -1212,6 +1213,17 @@ func (p *Postgres) updateTables(oldVersion, newVersion int) error {
 		if err != nil {
 			tx.Rollback(ctx)
 			return fmt.Errorf("error updating from version %d to %d: %v", oldVersion, newVersion, err)
+		}
+	}
+	if oldVersion < 25 && newVersion >= 25 {
+		log.Info("Updating to database version 25.")
+		_, err := tx.Exec(
+			ctx,
+			"ALTER TABLE participant ADD COLUMN checked_in SMALLINT NOT NULL DEFAULT 0;",
+		)
+		if err != nil {
+			tx.Rollback(ctx)
+			return fmt.Errorf("error updating from version %d to %d in query %s: %v", oldVersion, newVersion, "AddParticipantCheckedIn", err)
 		}
 	}
 	_, err = tx.Exec(

@@ -812,3 +812,74 @@ func TestUpdateParticipants(t *testing.T) {
 	assert.Nil(t, part)
 }
 
+
+func TestParticipantCheckedIn(t *testing.T) {
+	db, finalize, err := setupTests(t)
+	if err != nil {
+		t.Fatalf("Error setting up tests. %v", err)
+	}
+	defer finalize(t)
+	setupParticipantTests()
+	account, _ := db.AddAccount(accounts[0])
+	event, _ := db.AddEvent(types.Event{
+		AccountIdentifier: account.Identifier,
+		Name:              "Event 1",
+		Slug:              "event1",
+	})
+	eventYear, _ := db.AddEventYear(types.EventYear{
+		EventIdentifier: event.Identifier,
+		Year:            "2021",
+		DateTime:        time.Date(2021, 04, 20, 9, 0, 0, 0, time.Local),
+		DaysAllowed:     1,
+		RankingType:     "chip",
+	})
+	checkedIn := func(alternateId string) bool {
+		parts, err := db.GetParticipants(eventYear.Identifier, 0, 0, nil)
+		assert.NoError(t, err)
+		for _, part := range parts {
+			if part.AlternateId == alternateId {
+				return part.CheckedIn
+			}
+		}
+		t.Fatalf("participant %s not found", alternateId)
+		return false
+	}
+	_, err = db.AddParticipants(eventYear.Identifier, participants)
+	assert.NoError(t, err)
+	assert.False(t, checkedIn(participants[0].AlternateId))
+
+	// saving someone with it checks them in
+	first := participants[0]
+	first.CheckedIn = true
+	part, err := db.UpdateParticipant(eventYear.Identifier, first)
+	if assert.NoError(t, err) {
+		assert.True(t, part.CheckedIn)
+	}
+	assert.True(t, checkedIn(first.AlternateId))
+	second := participants[1]
+	second.CheckedIn = true
+	parts, err := db.UpdateParticipants(eventYear.Identifier, []types.Participant{second})
+	if assert.NoError(t, err) && assert.Len(t, parts, 1) {
+		assert.True(t, parts[0].CheckedIn)
+	}
+	assert.True(t, checkedIn(second.AlternateId))
+
+	// adding them again without it, as the desktop app does, leaves them checked in
+	_, err = db.AddParticipants(eventYear.Identifier, participants[:2])
+	assert.NoError(t, err)
+	assert.True(t, checkedIn(first.AlternateId))
+	assert.True(t, checkedIn(second.AlternateId))
+
+	// adding someone with it checks them in
+	third := participants[2]
+	third.CheckedIn = true
+	_, err = db.AddParticipants(eventYear.Identifier, []types.Participant{third})
+	assert.NoError(t, err)
+	assert.True(t, checkedIn(third.AlternateId))
+
+	// an update can still take it back
+	first.CheckedIn = false
+	_, err = db.UpdateParticipant(eventYear.Identifier, first)
+	assert.NoError(t, err)
+	assert.False(t, checkedIn(first.AlternateId))
+}

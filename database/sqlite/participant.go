@@ -57,8 +57,9 @@ func (s *SQLite) AddParticipants(eventYearID int64, participants []types.Partici
 			"sms_enabled, "+
 			"mobile, "+
 			"updated_at, "+
-			"duplicate_bib"+
-			") VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) "+
+			"duplicate_bib, "+
+			"checked_in"+
+			") VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) "+
 			"ON CONFLICT (event_year_id, alternate_id) DO UPDATE SET "+
 			"first=$3, "+
 			"last=$4, "+
@@ -72,7 +73,8 @@ func (s *SQLite) AddParticipants(eventYearID int64, participants []types.Partici
 			"sms_enabled=$12, "+
 			"mobile=$13, "+
 			"updated_at=$14, "+
-			"duplicate_bib=$15"+
+			"duplicate_bib=$15, "+
+			"checked_in=MAX(checked_in, $16)"+
 			";",
 	)
 	if err != nil {
@@ -96,6 +98,7 @@ func (s *SQLite) AddParticipants(eventYearID int64, participants []types.Partici
 			participant.Mobile,
 			participant.UpdatedAt,
 			participant.DuplicateInt(),
+			participant.CheckedInInt(),
 		)
 		if err != nil {
 			tx.Rollback()
@@ -144,6 +147,7 @@ func (s *SQLite) AddParticipants(eventYearID int64, participants []types.Partici
 				Mobile:      participant.Mobile,
 				UpdatedAt:   participant.UpdatedAt,
 				Duplicate:   participant.Duplicate,
+				CheckedIn:   participant.CheckedIn,
 			})
 		} else {
 			tx.Rollback()
@@ -172,7 +176,7 @@ func (s *SQLite) GetParticipants(eventYearID int64, limit, page int, updated_aft
 		if updated_after != nil && *updated_after >= 0 {
 			res, err = db.QueryContext(
 				ctx,
-				"SELECT participant_id, bib, first, last, birthdate, gender, age_group, distance, anonymous, alternate_id, apparel, sms_enabled, mobile, updated_at, duplicate_bib "+
+				"SELECT participant_id, bib, first, last, birthdate, gender, age_group, distance, anonymous, alternate_id, apparel, sms_enabled, mobile, updated_at, duplicate_bib, checked_in "+
 					"FROM participant WHERE event_year_id=$1 AND updated_at>=$2 ORDER BY distance ASC, last ASC, first ASC LIMIT $3 OFFSET $4;",
 				eventYearID,
 				*updated_after,
@@ -182,7 +186,7 @@ func (s *SQLite) GetParticipants(eventYearID int64, limit, page int, updated_aft
 		} else {
 			res, err = db.QueryContext(
 				ctx,
-				"SELECT participant_id, bib, first, last, birthdate, gender, age_group, distance, anonymous, alternate_id, apparel, sms_enabled, mobile, updated_at, duplicate_bib "+
+				"SELECT participant_id, bib, first, last, birthdate, gender, age_group, distance, anonymous, alternate_id, apparel, sms_enabled, mobile, updated_at, duplicate_bib, checked_in "+
 					"FROM participant WHERE event_year_id=$1 ORDER BY distance ASC, last ASC, first ASC LIMIT $2 OFFSET $3;",
 				eventYearID,
 				limit,
@@ -193,7 +197,7 @@ func (s *SQLite) GetParticipants(eventYearID int64, limit, page int, updated_aft
 		if updated_after != nil && *updated_after >= 0 {
 			res, err = db.QueryContext(
 				ctx,
-				"SELECT participant_id, bib, first, last, birthdate, gender, age_group, distance, anonymous, alternate_id, apparel, sms_enabled, mobile, updated_at, duplicate_bib "+
+				"SELECT participant_id, bib, first, last, birthdate, gender, age_group, distance, anonymous, alternate_id, apparel, sms_enabled, mobile, updated_at, duplicate_bib, checked_in "+
 					"FROM participant WHERE event_year_id=$1 AND updated_at>=$2;",
 				eventYearID,
 				*updated_after,
@@ -201,7 +205,7 @@ func (s *SQLite) GetParticipants(eventYearID int64, limit, page int, updated_aft
 		} else {
 			res, err = db.QueryContext(
 				ctx,
-				"SELECT participant_id, bib, first, last, birthdate, gender, age_group, distance, anonymous, alternate_id, apparel, sms_enabled, mobile, updated_at, duplicate_bib "+
+				"SELECT participant_id, bib, first, last, birthdate, gender, age_group, distance, anonymous, alternate_id, apparel, sms_enabled, mobile, updated_at, duplicate_bib, checked_in "+
 					"FROM participant WHERE event_year_id=$1;",
 				eventYearID,
 			)
@@ -217,6 +221,7 @@ func (s *SQLite) GetParticipants(eventYearID int64, limit, page int, updated_aft
 		var anonymous int
 		var sms int
 		var duplicate int
+		var checkedIn int
 		err := res.Scan(
 			&participant.Identifier,
 			&participant.Bib,
@@ -233,9 +238,11 @@ func (s *SQLite) GetParticipants(eventYearID int64, limit, page int, updated_aft
 			&participant.Mobile,
 			&participant.UpdatedAt,
 			&duplicate,
+			&checkedIn,
 		)
 		participant.Anonymous = anonymous != 0
 		participant.Duplicate = duplicate != 0
+		participant.CheckedIn = checkedIn != 0
 		participant.SMSEnabled = sms != 0
 		if err != nil {
 			return nil, fmt.Errorf("error getting participant: %v", err)
@@ -331,8 +338,9 @@ func (s *SQLite) UpdateParticipant(eventYearID int64, participant types.Particip
 			"sms_enabled=$10, "+
 			"mobile=$11, "+
 			"updated_at=$12, "+
-			"duplicate_bib=$13 "+
-			"WHERE event_year_id=$14 AND alternate_id=$15;",
+			"duplicate_bib=$13, "+
+			"checked_in=$14 "+
+			"WHERE event_year_id=$15 AND alternate_id=$16;",
 		participant.Bib,
 		participant.First,
 		participant.Last,
@@ -346,6 +354,7 @@ func (s *SQLite) UpdateParticipant(eventYearID int64, participant types.Particip
 		participant.Mobile,
 		participant.UpdatedAt,
 		participant.DuplicateInt(),
+		participant.CheckedInInt(),
 		eventYearID,
 		participant.AlternateId,
 	)
@@ -379,6 +388,7 @@ func (s *SQLite) UpdateParticipant(eventYearID int64, participant types.Particip
 		Mobile:      participant.Mobile,
 		UpdatedAt:   participant.UpdatedAt,
 		Duplicate:   participant.Duplicate,
+		CheckedIn:   participant.CheckedIn,
 	}
 	if res.Next() {
 		res.Scan(
@@ -426,8 +436,9 @@ func (s *SQLite) UpdateParticipants(eventYearID int64, participants []types.Part
 				"sms_enabled=$10, "+
 				"mobile=$11, "+
 				"updated_at=$12, "+
-				"duplicate_bib=$13 "+
-				"WHERE event_year_id=$14 AND alternate_id=$15;",
+				"duplicate_bib=$13, "+
+				"checked_in=$14 "+
+				"WHERE event_year_id=$15 AND alternate_id=$16;",
 			participant.Bib,
 			participant.First,
 			participant.Last,
@@ -441,6 +452,7 @@ func (s *SQLite) UpdateParticipants(eventYearID int64, participants []types.Part
 			participant.Mobile,
 			participant.UpdatedAt,
 			participant.DuplicateInt(),
+			participant.CheckedInInt(),
 			eventYearID,
 			participant.AlternateId,
 		)
@@ -463,6 +475,7 @@ func (s *SQLite) UpdateParticipants(eventYearID int64, participants []types.Part
 			Mobile:      participant.Mobile,
 			UpdatedAt:   participant.UpdatedAt,
 			Duplicate:   participant.Duplicate,
+			CheckedIn:   participant.CheckedIn,
 		}
 		// QueryRowContext closes its rows once scanned, so they aren't left open on the
 		// transaction's connection while the next participant is updated.

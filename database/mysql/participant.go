@@ -57,8 +57,9 @@ func (m *MySQL) AddParticipants(eventYearID int64, participants []types.Particip
 			"sms_enabled, "+
 			"mobile, "+
 			"updated_at, "+
-			"duplicate_bib"+
-			") VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "+
+			"duplicate_bib, "+
+			"checked_in"+
+			") VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "+
 			"ON DUPLICATE KEY UPDATE "+
 			"first=VALUES(first), "+
 			"last=VALUES(last), "+
@@ -72,7 +73,8 @@ func (m *MySQL) AddParticipants(eventYearID int64, participants []types.Particip
 			"sms_enabled=VALUES(sms_enabled), "+
 			"mobile=VALUES(mobile), "+
 			"updated_at=VALUES(updated_at), "+
-			"duplicate_bib=VALUES(duplicate_bib)"+
+			"duplicate_bib=VALUES(duplicate_bib), "+
+			"checked_in=GREATEST(checked_in, VALUES(checked_in))"+
 			";",
 	)
 	if err != nil {
@@ -96,6 +98,7 @@ func (m *MySQL) AddParticipants(eventYearID int64, participants []types.Particip
 			participant.Mobile,
 			participant.UpdatedAt,
 			participant.DuplicateInt(),
+			participant.CheckedInInt(),
 		)
 		if err != nil {
 			tx.Rollback()
@@ -144,6 +147,7 @@ func (m *MySQL) AddParticipants(eventYearID int64, participants []types.Particip
 				Mobile:      participant.Mobile,
 				UpdatedAt:   participant.UpdatedAt,
 				Duplicate:   participant.Duplicate,
+				CheckedIn:   participant.CheckedIn,
 			})
 		} else {
 			tx.Rollback()
@@ -172,7 +176,7 @@ func (m *MySQL) GetParticipants(eventYearID int64, limit, page int, updated_afte
 		if updated_after != nil && *updated_after >= 0 {
 			res, err = db.QueryContext(
 				ctx,
-				"SELECT participant_id, bib, first, last, birthdate, gender, age_group, distance, anonymous, alternate_id, apparel, sms_enabled, mobile, updated_at, duplicate_bib "+
+				"SELECT participant_id, bib, first, last, birthdate, gender, age_group, distance, anonymous, alternate_id, apparel, sms_enabled, mobile, updated_at, duplicate_bib, checked_in "+
 					"FROM participant WHERE event_year_id=? AND updated_at >=? ORDER BY distance ASC, last ASC, first ASC LIMIT ? OFFSET ?;",
 				eventYearID,
 				*updated_after,
@@ -182,7 +186,7 @@ func (m *MySQL) GetParticipants(eventYearID int64, limit, page int, updated_afte
 		} else {
 			res, err = db.QueryContext(
 				ctx,
-				"SELECT participant_id, bib, first, last, birthdate, gender, age_group, distance, anonymous, alternate_id, apparel, sms_enabled, mobile, updated_at, duplicate_bib "+
+				"SELECT participant_id, bib, first, last, birthdate, gender, age_group, distance, anonymous, alternate_id, apparel, sms_enabled, mobile, updated_at, duplicate_bib, checked_in "+
 					"FROM participant WHERE event_year_id=? ORDER BY distance ASC, last ASC, first ASC LIMIT ? OFFSET ?;",
 				eventYearID,
 				limit,
@@ -193,7 +197,7 @@ func (m *MySQL) GetParticipants(eventYearID int64, limit, page int, updated_afte
 		if updated_after != nil && *updated_after >= 0 {
 			res, err = db.QueryContext(
 				ctx,
-				"SELECT participant_id, bib, first, last, birthdate, gender, age_group, distance, anonymous, alternate_id, apparel, sms_enabled, mobile, updated_at, duplicate_bib "+
+				"SELECT participant_id, bib, first, last, birthdate, gender, age_group, distance, anonymous, alternate_id, apparel, sms_enabled, mobile, updated_at, duplicate_bib, checked_in "+
 					"FROM participant WHERE event_year_id=? AND updated_at >=?;",
 				eventYearID,
 				*updated_after,
@@ -201,7 +205,7 @@ func (m *MySQL) GetParticipants(eventYearID int64, limit, page int, updated_afte
 		} else {
 			res, err = db.QueryContext(
 				ctx,
-				"SELECT participant_id, bib, first, last, birthdate, gender, age_group, distance, anonymous, alternate_id, apparel, sms_enabled, mobile, updated_at, duplicate_bib "+
+				"SELECT participant_id, bib, first, last, birthdate, gender, age_group, distance, anonymous, alternate_id, apparel, sms_enabled, mobile, updated_at, duplicate_bib, checked_in "+
 					"FROM participant WHERE event_year_id=?;",
 				eventYearID,
 			)
@@ -217,6 +221,7 @@ func (m *MySQL) GetParticipants(eventYearID int64, limit, page int, updated_afte
 		var anonymous int
 		var sms int
 		var duplicate int
+		var checkedIn int
 		err := res.Scan(
 			&participant.Identifier,
 			&participant.Bib,
@@ -233,9 +238,11 @@ func (m *MySQL) GetParticipants(eventYearID int64, limit, page int, updated_afte
 			&participant.Mobile,
 			&participant.UpdatedAt,
 			&duplicate,
+			&checkedIn,
 		)
 		participant.Anonymous = anonymous != 0
 		participant.Duplicate = duplicate != 0
+		participant.CheckedIn = checkedIn != 0
 		participant.SMSEnabled = sms != 0
 		if err != nil {
 			return nil, fmt.Errorf("error getting participant: %v", err)
@@ -331,7 +338,8 @@ func (m *MySQL) UpdateParticipant(eventYearID int64, participant types.Participa
 			"sms_enabled=?, "+
 			"mobile=?, "+
 			"updated_at=?, "+
-			"duplicate_bib=? "+
+			"duplicate_bib=?, "+
+			"checked_in=? "+
 			"WHERE event_year_id=? AND alternate_id=?;",
 		participant.Bib,
 		participant.First,
@@ -346,6 +354,7 @@ func (m *MySQL) UpdateParticipant(eventYearID int64, participant types.Participa
 		participant.Mobile,
 		participant.UpdatedAt,
 		participant.DuplicateInt(),
+		participant.CheckedInInt(),
 		eventYearID,
 		participant.AlternateId,
 	)
@@ -379,6 +388,7 @@ func (m *MySQL) UpdateParticipant(eventYearID int64, participant types.Participa
 		Mobile:      participant.Mobile,
 		UpdatedAt:   participant.UpdatedAt,
 		Duplicate:   participant.Duplicate,
+		CheckedIn:   participant.CheckedIn,
 	}
 	if res.Next() {
 		res.Scan(
@@ -426,7 +436,8 @@ func (m *MySQL) UpdateParticipants(eventYearID int64, participants []types.Parti
 				"sms_enabled=?, "+
 				"mobile=?, "+
 				"updated_at=?, "+
-				"duplicate_bib=? "+
+				"duplicate_bib=?, "+
+				"checked_in=? "+
 				"WHERE event_year_id=? AND alternate_id=?;",
 			participant.Bib,
 			participant.First,
@@ -441,6 +452,7 @@ func (m *MySQL) UpdateParticipants(eventYearID int64, participants []types.Parti
 			participant.Mobile,
 			participant.UpdatedAt,
 			participant.DuplicateInt(),
+			participant.CheckedInInt(),
 			eventYearID,
 			participant.AlternateId,
 		)
@@ -463,6 +475,7 @@ func (m *MySQL) UpdateParticipants(eventYearID int64, participants []types.Parti
 			Mobile:      participant.Mobile,
 			UpdatedAt:   participant.UpdatedAt,
 			Duplicate:   participant.Duplicate,
+			CheckedIn:   participant.CheckedIn,
 		}
 		// QueryRowContext closes its rows once scanned, so they aren't left open on the
 		// transaction's connection while the next participant is updated.

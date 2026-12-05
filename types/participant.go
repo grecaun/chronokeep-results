@@ -44,6 +44,9 @@ type Participant struct {
 	// Duplicate marks an entry saved with a bib someone else already had, or a second copy made
 	// when someone was added again with a different bib. It's the later of the two entries.
 	Duplicate bool `json:"duplicate_bib"`
+	// CheckedIn marks someone who's been checked in at the race. Once they are, sending them again
+	// without it through POST /participants/add doesn't undo it.
+	CheckedIn bool `json:"checked_in"`
 }
 
 // ResultParticipant Describes the information we want publicly available.
@@ -86,7 +89,8 @@ func (one *Participant) Equals(two *Participant) bool {
 		one.Mobile == two.Mobile &&
 		one.Apparel == two.Apparel &&
 		one.UpdatedAt == two.UpdatedAt &&
-		one.Duplicate == two.Duplicate
+		one.Duplicate == two.Duplicate &&
+		one.CheckedIn == two.CheckedIn
 }
 
 func (one *Participant) TestEquals(two *Participant) bool {
@@ -112,6 +116,13 @@ func (p *Participant) AnonyInt() int {
 
 func (p *Participant) DuplicateInt() int {
 	if p.Duplicate {
+		return 1
+	}
+	return 0
+}
+
+func (p *Participant) CheckedInInt() int {
+	if p.CheckedIn {
 		return 1
 	}
 	return 0
