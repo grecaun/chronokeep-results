@@ -70,7 +70,7 @@ func (p *Postgres) GetEvent(slug string) (*types.Event, error) {
 	return nil, nil
 }
 
-func (p *Postgres) getEventsInternal(email *string, restricted ...bool) ([]types.Event, error) {
+func (p *Postgres) getEventsInternal(account *int64, restricted ...bool) ([]types.Event, error) {
 	db, err := p.GetDB()
 	if err != nil {
 		return nil, err
@@ -78,7 +78,7 @@ func (p *Postgres) getEventsInternal(email *string, restricted ...bool) ([]types
 	ctx, cancelfunc := context.WithTimeout(context.Background(), time.Second*5)
 	defer cancelfunc()
 	var res pgx.Rows
-	if email == nil {
+	if account == nil {
 		if len(restricted) > 0 && restricted[0] {
 			res, err = db.Query(
 				ctx,
@@ -100,10 +100,10 @@ func (p *Postgres) getEventsInternal(email *string, restricted ...bool) ([]types
 			"SELECT event_id, event_name, cert_name, slug, website, image, account_id, contact_email, access_restricted, event_type, "+
 				"recent_time FROM event NATURAL JOIN account a "+
 				"NATURAL JOIN (SELECT e.event_id, MAX(y.date_time) AS recent_time FROM event e LEFT OUTER "+
-				"JOIN (SELECT date_time, event_id FROM event_year WHERE year_deleted=FALSE) y ON e.event_id=y.event_id GROUP BY e.event_id) AS time WHERE event_deleted=FALSE AND (account_email=$1 "+
-				"OR EXISTS (SELECT sub_account_id FROM linked_accounts JOIN account b ON b.account_id=sub_account_id WHERE "+
-				"a.account_id=main_account_id AND b.account_email=$1));",
-			email,
+				"JOIN (SELECT date_time, event_id FROM event_year WHERE year_deleted=FALSE) y ON e.event_id=y.event_id GROUP BY e.event_id) AS time WHERE event_deleted=FALSE AND (account_id=$1 "+
+				"OR EXISTS (SELECT sub_account_id FROM linked_accounts WHERE "+
+				"a.account_id=main_account_id AND sub_account_id=$1));",
+			account,
 		)
 	}
 	if err != nil {
@@ -145,8 +145,8 @@ func (p *Postgres) GetAllEvents() ([]types.Event, error) {
 }
 
 // GetAccountsEvents Gets all events associated with an account.
-func (p *Postgres) GetAccountEvents(email string) ([]types.Event, error) {
-	return p.getEventsInternal(&email)
+func (p *Postgres) GetAccountEvents(account int64) ([]types.Event, error) {
+	return p.getEventsInternal(&account)
 }
 
 // AddEvent Adds an event to the database.

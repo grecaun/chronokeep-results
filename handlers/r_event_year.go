@@ -116,6 +116,10 @@ func (h Handler) RAddEventYear(c *echo.Context) error {
 	if account == nil {
 		return getAPIError(c, http.StatusNotFound, "Account Not Found", nil)
 	}
+	// Registration accounts only work with participants.
+	if account.Type == "registration" {
+		return getAPIError(c, http.StatusUnauthorized, "Unauthorized", errors.New("registration accounts cannot change events"))
+	}
 	// validate information we're adding
 	err = request.EventYear.Validate(h.validate)
 	if err != nil {
@@ -159,6 +163,10 @@ func (h Handler) RUpdateEventYear(c *echo.Context) error {
 	}
 	if account == nil {
 		return getAPIError(c, http.StatusNotFound, "Account Not Found", nil)
+	}
+	// Registration accounts only work with participants.
+	if account.Type == "registration" {
+		return getAPIError(c, http.StatusUnauthorized, "Unauthorized", errors.New("registration accounts cannot change events"))
 	}
 	// validate information we're adding
 	err = request.EventYear.Validate(h.validate)
@@ -208,6 +216,10 @@ func (h Handler) RDeleteEventYear(c *echo.Context) error {
 	}
 	if account == nil {
 		return getAPIError(c, http.StatusNotFound, "Account Not Found", nil)
+	}
+	// Registration accounts only work with participants.
+	if account.Type == "registration" {
+		return getAPIError(c, http.StatusUnauthorized, "Unauthorized", errors.New("registration accounts cannot change events"))
 	}
 	if len(request.Slug) < 1 || len(request.Year) < 1 {
 		return getAPIError(c, http.StatusBadRequest, "Bad Request", errors.New("no slug/year specified"))

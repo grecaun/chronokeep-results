@@ -263,7 +263,7 @@ func TestAddBlockedEmail(t *testing.T) {
 		t.Errorf("Expected to find %v blocked numbers, found %v.", 0, len(nums))
 	}
 	// Test different adds
-	err = db.AddBlockedEmail(blockedEmails[0])
+	_, err = db.AddBlockedEmail(blockedEmails[0])
 	if err != nil {
 		t.Errorf("Unexpected error when adding blocked email: %v", err)
 	}
@@ -275,7 +275,7 @@ func TestAddBlockedEmail(t *testing.T) {
 		t.Errorf("Expected to find %v but found %v.", blockedEmails[0], nums[0])
 	}
 	// To make sure we add multiples
-	err = db.AddBlockedEmail(blockedEmails[1])
+	_, err = db.AddBlockedEmail(blockedEmails[1])
 	if err != nil {
 		t.Errorf("Unexpected error when adding blocked email: %v", err)
 	}
@@ -296,7 +296,7 @@ func TestAddBlockedEmail(t *testing.T) {
 		t.Errorf("Expected to find %v number matches, found %v.", 2, foundNums)
 	}
 	// Verify we don't add an email multiple times
-	err = db.AddBlockedEmail(blockedEmails[1])
+	_, err = db.AddBlockedEmail(blockedEmails[1])
 	if err != nil {
 		t.Errorf("Unexpected error when adding blocked email: %v", err)
 	}
@@ -375,7 +375,7 @@ func TestGetBlockedEmails(t *testing.T) {
 		t.Errorf("Unexpected error getting blocked emails: %v", err)
 	}
 	// Test getting single
-	_ = db.AddBlockedEmail(blockedEmails[0])
+	_, _ = db.AddBlockedEmail(blockedEmails[0])
 	nums, err = db.GetBlockedEmails()
 	if len(nums) != 1 {
 		t.Errorf("Expected to find %v numbers, found %v.", 1, len(nums))

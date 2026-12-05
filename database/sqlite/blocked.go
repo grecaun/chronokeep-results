@@ -137,11 +137,12 @@ func (s *SQLite) UnblockPhone(phone string) error {
 	return nil
 }
 
-// AddBlockedEmail adds an email address to the blocked emails list
-func (s *SQLite) AddBlockedEmail(email string) error {
+// AddBlockedEmail adds an email address to the blocked emails list. It returns true if the email
+// wasn't on the list already.
+func (s *SQLite) AddBlockedEmail(email string) (bool, error) {
 	db, err := s.GetDB()
 	if err != nil {
-		return err
+		return false, err
 	}
 	ctx, cancelfunc := context.WithTimeout(context.Background(), time.Second*5)
 	defer cancelfunc()
@@ -151,13 +152,13 @@ func (s *SQLite) AddBlockedEmail(email string) error {
 		email,
 	)
 	if err != nil {
-		return fmt.Errorf("error adding blocked email: %v", err)
+		return false, fmt.Errorf("error adding blocked email: %v", err)
 	}
-	_, err = res.RowsAffected()
+	rows, err := res.RowsAffected()
 	if err != nil {
-		return fmt.Errorf("unable to determine number of rows on add blocked email: %v", err)
+		return false, fmt.Errorf("unable to determine number of rows on add blocked email: %v", err)
 	}
-	return nil
+	return rows == 1, nil
 }
 
 // AddBlockedEmails adds one or more email addresses to the blocked emails list

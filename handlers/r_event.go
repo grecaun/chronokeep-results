@@ -44,11 +44,20 @@ func (h Handler) RGetEvents(c *echo.Context) error {
 		return getAPIError(c, http.StatusUnauthorized, "Unauthorized", errors.New("ownership error"))
 	}
 	// We're either pulling account events for the calling account, or the requesting email
-	email := account.Email
 	if request.Email != nil {
-		email = *request.Email
+		// The accounts API says who has the email, not a row here that might still have it.
+		account, err = findAccount(*request.Email)
+		if err != nil {
+			return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Account", err)
+		}
+		// An email nobody has has no events.
+		if account == nil {
+			return c.JSON(http.StatusOK, types.GetEventsResponse{
+				Events: []types.Event{},
+			})
+		}
 	}
-	events, err := database.GetAccountEvents(email)
+	events, err := database.GetAccountEvents(account.Identifier)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Events", nil)
 	}
@@ -70,6 +79,10 @@ func (h Handler) RAddEvent(c *echo.Context) error {
 	if account == nil {
 		return getAPIError(c, http.StatusNotFound, "Account Not Found", nil)
 	}
+	// Registration accounts only work with participants.
+	if account.Type == "registration" {
+		return getAPIError(c, http.StatusUnauthorized, "Unauthorized", errors.New("registration accounts cannot change events"))
+	}
 	// Validate the Event
 	if err := request.Event.Validate(h.validate); err != nil {
 		return getAPIError(c, http.StatusBadRequest, "Validation Error", err)
@@ -80,12 +93,15 @@ func (h Handler) RAddEvent(c *echo.Context) error {
 	}
 	id := account.Identifier
 	if request.Email != nil {
-		a, err := database.GetAccount(*request.Email)
+		a, err := findAccount(*request.Email)
 		if err != nil {
 			return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Account", err)
 		}
 		if a == nil {
 			return getAPIError(c, http.StatusNotFound, "Account Not Found", nil)
+		}
+		if a.Type == "registration" {
+			return getAPIError(c, http.StatusBadRequest, "Registration Accounts Cannot Own Events", nil)
 		}
 		id = a.Identifier
 	}
@@ -120,6 +136,10 @@ func (h Handler) RUpdateEvent(c *echo.Context) error {
 	}
 	if account == nil {
 		return getAPIError(c, http.StatusNotFound, "Account Not Found", nil)
+	}
+	// Registration accounts only work with participants.
+	if account.Type == "registration" {
+		return getAPIError(c, http.StatusUnauthorized, "Unauthorized", errors.New("registration accounts cannot change events"))
 	}
 	// Validate the Event
 	if err := request.Event.Validate(h.validate); err != nil {
@@ -171,6 +191,10 @@ func (h Handler) RDeleteEvent(c *echo.Context) error {
 	}
 	if account == nil {
 		return getAPIError(c, http.StatusNotFound, "Account Not Found", nil)
+	}
+	// Registration accounts only work with participants.
+	if account.Type == "registration" {
+		return getAPIError(c, http.StatusUnauthorized, "Unauthorized", errors.New("registration accounts cannot change events"))
 	}
 	if len(request.Slug) < 1 {
 		return getAPIError(c, http.StatusBadRequest, "Bad Request", errors.New("no slug provided"))

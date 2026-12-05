@@ -39,7 +39,7 @@ func (h Handler) GetSegments(c *echo.Context) error {
 		return getAPIError(c, http.StatusBadRequest, "Invalid Request Body", err)
 	}
 	// Get Key
-	mkey, err := database.GetKeyAndAccount(*k)
+	mkey, err := getKeyAndAccount(*k)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Key/Account", err)
 	}
@@ -98,7 +98,7 @@ func (h Handler) AddSegments(c *echo.Context) error {
 		}
 	}
 	// Get Key
-	mkey, err := database.GetKeyAndAccount(*k)
+	mkey, err := getKeyAndAccount(*k)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Key/Account", err)
 	}
@@ -151,7 +151,7 @@ func (h Handler) DeleteSegments(c *echo.Context) error {
 		return getAPIError(c, http.StatusBadRequest, "Invalid Request Body", err)
 	}
 	// Get Key
-	mkey, err := database.GetKeyAndAccount(*k)
+	mkey, err := getKeyAndAccount(*k)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Key/Account", err)
 	}

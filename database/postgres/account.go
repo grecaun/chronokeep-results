@@ -89,8 +89,8 @@ func (p *Postgres) getAccountInternal(email, key *string, id, authID *int64) (*t
 	return &outAccount, nil
 }
 
-// GetLinkedAccounts Gets a list of linked accounts based on the email address provided.
-func (p *Postgres) GetLinkedAccounts(email string) ([]types.Account, error) {
+// GetLinkedAccounts Gets a list of accounts linked to the account with the id provided.
+func (p *Postgres) GetLinkedAccounts(account int64) ([]types.Account, error) {
 	db, err := p.GetDB()
 	if err != nil {
 		return nil, err
@@ -100,9 +100,9 @@ func (p *Postgres) GetLinkedAccounts(email string) ([]types.Account, error) {
 	res, err := db.Query(
 		ctx,
 		"SELECT a.account_id, a.account_name, a.account_email, a.account_type, COALESCE(a.account_auth_id, 0) FROM account a JOIN linked_accounts l ON "+
-			"a.account_id = l.sub_account_id JOIN account b ON l.main_account_id=b.account_id WHERE b.account_email=$1 "+
+			"a.account_id = l.sub_account_id JOIN account b ON l.main_account_id=b.account_id WHERE b.account_id=$1 "+
 			"AND a.account_deleted=FALSE AND b.account_deleted=FALSE;",
-		email,
+		account,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("error retrieving account: %v", err)
@@ -453,6 +453,17 @@ func (p *Postgres) UpdateAccount(account types.Account) error {
 	}
 	if res.RowsAffected() != 1 {
 		return fmt.Errorf("error updating account, rows affected: %v", res.RowsAffected())
+	}
+	// Registration accounts can't have keys, so an account that's become one loses any it had.
+	if account.Type == "registration" {
+		_, err = db.Exec(
+			ctx,
+			"UPDATE api_key SET key_deleted=TRUE WHERE key_deleted=FALSE AND account_id=$1;",
+			account.Identifier,
+		)
+		if err != nil {
+			return fmt.Errorf("error deleting registration account keys: %v", err)
+		}
 	}
 	return nil
 }

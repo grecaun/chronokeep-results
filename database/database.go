@@ -28,7 +28,7 @@ const (
 	MaxOpenConnections    = 20
 	MaxIdleConnections    = 20
 	MaxConnectionLifetime = time.Minute * 5
-	CurrentVersion        = 23
+	CurrentVersion        = 24
 )
 
 
@@ -42,7 +42,7 @@ type Database interface {
 	GetAccountByID(id int64) (*types.Account, error)
 	GetAccountByAuthID(id int64) (*types.Account, error)
 	GetAccounts() ([]types.Account, error)
-	GetLinkedAccounts(email string) ([]types.Account, error)
+	GetLinkedAccounts(account int64) ([]types.Account, error)
 	GetAllLinks() ([]types.AccountLink, error)
 	LinkAccounts(main types.Account, sub types.Account) error
 	UnlinkAccounts(main types.Account, sub types.Account) error
@@ -55,8 +55,8 @@ type Database interface {
 	GetDeletedAccount(email string) (*types.Account, error)
 	UpdateAccount(account types.Account) error
 	// Call Record Functions
-	GetAccountCallRecords(email string) ([]types.CallRecord, error)
-	GetCallRecord(email string, inTime int64) (*types.CallRecord, error)
+	GetAccountCallRecords(account int64) ([]types.CallRecord, error)
+	GetCallRecord(account int64, inTime int64) (*types.CallRecord, error)
 	AddCallRecord(record types.CallRecord) error
 	AddCallRecords(records []types.CallRecord) error
 	// EventYear Functions
@@ -70,12 +70,12 @@ type Database interface {
 	GetEvent(slug string) (*types.Event, error)
 	GetEvents() ([]types.Event, error)
 	GetAllEvents() ([]types.Event, error)
-	GetAccountEvents(email string) ([]types.Event, error)
+	GetAccountEvents(account int64) ([]types.Event, error)
 	AddEvent(event types.Event) (*types.Event, error)
 	DeleteEvent(event types.Event) error
 	UpdateEvent(event types.Event) error
 	// Key Functions
-	GetAccountKeys(email string) ([]types.Key, error)
+	GetAccountKeys(account int64) ([]types.Key, error)
 	GetKey(key string) (*types.Key, error)
 	AddKey(key types.Key) (*types.Key, error)
 	DeleteKey(key types.Key) error
@@ -118,7 +118,8 @@ type Database interface {
 	AddBlockedPhones(phones []string) error
 	GetBlockedPhones() ([]string, error)
 	UnblockPhone(phone string) error
-	AddBlockedEmail(email string) error
+	// AddBlockedEmail adds an email to the blocked list, and says whether it wasn't there already.
+	AddBlockedEmail(email string) (bool, error)
 	AddBlockedEmails(emails []string) error
 	GetBlockedEmails() ([]string, error)
 	UnblockEmail(email string) error

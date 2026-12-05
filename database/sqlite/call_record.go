@@ -26,7 +26,7 @@ import (
 )
 
 // GetAccountCallRecords Gets all api call records for a specific account.
-func (s *SQLite) GetAccountCallRecords(email string) ([]types.CallRecord, error) {
+func (s *SQLite) GetAccountCallRecords(account int64) ([]types.CallRecord, error) {
 	db, err := s.GetDB()
 	if err != nil {
 		return nil, err
@@ -35,8 +35,8 @@ func (s *SQLite) GetAccountCallRecords(email string) ([]types.CallRecord, error)
 	defer cancelfunc()
 	res, err := db.QueryContext(
 		ctx,
-		"SELECT account_id, time, count FROM call_record NATURAL JOIN account WHERE account_email=?;",
-		email,
+		"SELECT account_id, time, count FROM call_record WHERE account_id=?;",
+		account,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("unable to query for account call records: %v", err)
@@ -59,7 +59,7 @@ func (s *SQLite) GetAccountCallRecords(email string) ([]types.CallRecord, error)
 }
 
 // GetCallRecord Checks the database for a specific call record.
-func (s *SQLite) GetCallRecord(email string, inTime int64) (*types.CallRecord, error) {
+func (s *SQLite) GetCallRecord(account int64, inTime int64) (*types.CallRecord, error) {
 	db, err := s.GetDB()
 	if err != nil {
 		return nil, err
@@ -68,8 +68,8 @@ func (s *SQLite) GetCallRecord(email string, inTime int64) (*types.CallRecord, e
 	defer cancelfunc()
 	res, err := db.QueryContext(
 		ctx,
-		"SELECT account_id, time, count FROM call_record NATURAL JOIN account WHERE account_email=? AND time=?;",
-		email,
+		"SELECT account_id, time, count FROM call_record WHERE account_id=? AND time=?;",
+		account,
 		inTime,
 	)
 	if err != nil {

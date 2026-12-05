@@ -476,12 +476,12 @@ func TestGetAccountEvents(t *testing.T) {
 	}
 	t.Log("Verifying no events added for accounts.")
 	t.Logf("Account email: %v", account1.Email)
-	events, err := db.GetAccountEvents(account1.Email)
+	events, err := db.GetAccountEvents(account1.Identifier)
 	if assert.NoError(t, err) {
 		assert.Equal(t, 0, len(events))
 	}
 	t.Logf("Account email: %v", account2.Email)
-	events, err = db.GetAccountEvents(account2.Email)
+	events, err = db.GetAccountEvents(account2.Identifier)
 	if assert.NoError(t, err) {
 		assert.Equal(t, 0, len(events))
 	}
@@ -489,33 +489,33 @@ func TestGetAccountEvents(t *testing.T) {
 	nEvent1, _ := db.AddEvent(event1)
 	db.AddEvent(event2)
 	t.Logf("Account email: %v", account1.Email)
-	events, err = db.GetAccountEvents(account1.Email)
+	events, err = db.GetAccountEvents(account1.Identifier)
 	if assert.NoError(t, err) {
 		assert.Equal(t, 1, len(events))
 	}
 	t.Logf("Account email: %v", account2.Email)
-	events, err = db.GetAccountEvents(account2.Email)
+	events, err = db.GetAccountEvents(account2.Identifier)
 	if assert.NoError(t, err) {
 		assert.Equal(t, 1, len(events))
 	}
 	t.Log("Adding the final two events.")
 	db.AddEvent(event3)
 	db.AddEvent(event4)
-	events, err = db.GetAccountEvents(account1.Email)
+	events, err = db.GetAccountEvents(account1.Identifier)
 	if assert.NoError(t, err) {
 		assert.Equal(t, 2, len(events))
 	}
-	events, err = db.GetAccountEvents(account2.Email)
+	events, err = db.GetAccountEvents(account2.Identifier)
 	if assert.NoError(t, err) {
 		assert.Equal(t, 2, len(events))
 	}
 	t.Log("Testing an account with no events.")
-	events, err = db.GetAccountEvents(account3.Email)
+	events, err = db.GetAccountEvents(account3.Identifier)
 	if assert.NoError(t, err) {
 		assert.Equal(t, 0, len(events))
 	}
 	t.Log("Testing linked account fetch.")
-	events, err = db.GetAccountEvents(registration.Email)
+	events, err = db.GetAccountEvents(registration.Identifier)
 	if assert.NoError(t, err) {
 		assert.Equal(t, 2, len(events))
 	}
@@ -697,7 +697,7 @@ func TestBadDatabaseEvent(t *testing.T) {
 	if err == nil {
 		t.Fatal("Expected error getting events.")
 	}
-	_, err = db.GetAccountEvents("")
+	_, err = db.GetAccountEvents(0)
 	if err == nil {
 		t.Fatal("Expected error getting account events.")
 	}
@@ -729,7 +729,7 @@ func TestNoDatabaseEvent(t *testing.T) {
 	if err == nil {
 		t.Fatal("Expected error getting events.")
 	}
-	_, err = db.GetAccountEvents("")
+	_, err = db.GetAccountEvents(0)
 	if err == nil {
 		t.Fatal("Expected error getting account events.")
 	}

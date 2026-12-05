@@ -170,7 +170,7 @@ func (h Handler) RGetParticipants(c *echo.Context) error {
 	if multi == nil || multi.Event == nil || multi.EventYear == nil {
 		return getAPIError(c, http.StatusNotFound, "Event/Year Not Found", nil)
 	}
-	linked, err := database.GetLinkedAccounts(multi.Account.Email)
+	linked, err := database.GetLinkedAccounts(multi.Account.Identifier)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Linked Accounts", nil)
 	}
@@ -220,7 +220,7 @@ func (h Handler) RAddParticipant(c *echo.Context) error {
 	if multi == nil || multi.Event == nil || multi.EventYear == nil {
 		return getAPIError(c, http.StatusNotFound, "Event/Year Not Found", nil)
 	}
-	linked, err := database.GetLinkedAccounts(multi.Account.Email)
+	linked, err := database.GetLinkedAccounts(multi.Account.Identifier)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Linked Accounts", nil)
 	}
@@ -340,7 +340,7 @@ func (h Handler) RUpdateParticipant(c *echo.Context) error {
 	if multi == nil || multi.Event == nil || multi.EventYear == nil {
 		return getAPIError(c, http.StatusNotFound, "Event/Year Not Found", nil)
 	}
-	linked, err := database.GetLinkedAccounts(multi.Account.Email)
+	linked, err := database.GetLinkedAccounts(multi.Account.Identifier)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Linked Accounts", nil)
 	}
@@ -405,7 +405,7 @@ func (h Handler) RUpdateManyParticipants(c *echo.Context) error {
 	if multi == nil || multi.Event == nil || multi.EventYear == nil {
 		return getAPIError(c, http.StatusNotFound, "Event/Year Not Found", nil)
 	}
-	linked, err := database.GetLinkedAccounts(multi.Account.Email)
+	linked, err := database.GetLinkedAccounts(multi.Account.Identifier)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Linked Accounts", nil)
 	}
@@ -478,7 +478,7 @@ func (h Handler) RAddManyParticipants(c *echo.Context) error {
 	if multi == nil || multi.Event == nil || multi.EventYear == nil {
 		return getAPIError(c, http.StatusNotFound, "Event/Year Not Found", nil)
 	}
-	linked, err := database.GetLinkedAccounts(multi.Account.Email)
+	linked, err := database.GetLinkedAccounts(multi.Account.Identifier)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Linked Accounts", nil)
 	}

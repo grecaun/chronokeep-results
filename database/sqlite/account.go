@@ -88,8 +88,8 @@ func (s *SQLite) getAccountInternal(email, key *string, id, authID *int64) (*typ
 	return &outAccount, nil
 }
 
-// GetLinkedAccounts Gets a list of linked accounts based on the email address provided.
-func (s *SQLite) GetLinkedAccounts(email string) ([]types.Account, error) {
+// GetLinkedAccounts Gets a list of accounts linked to the account with the id provided.
+func (s *SQLite) GetLinkedAccounts(account int64) ([]types.Account, error) {
 	db, err := s.GetDB()
 	if err != nil {
 		return nil, err
@@ -99,9 +99,9 @@ func (s *SQLite) GetLinkedAccounts(email string) ([]types.Account, error) {
 	res, err := db.QueryContext(
 		ctx,
 		"SELECT a.account_id, a.account_name, a.account_email, a.account_type, COALESCE(a.account_auth_id, 0) FROM account a JOIN linked_accounts l ON "+
-			"a.account_id = l.sub_account_id JOIN account b ON l.main_account_id=b.account_id WHERE b.account_email=? "+
+			"a.account_id = l.sub_account_id JOIN account b ON l.main_account_id=b.account_id WHERE b.account_id=? "+
 			"AND a.account_deleted=FALSE AND b.account_deleted=FALSE;",
-		email,
+		account,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("error retrieving account: %v", err)
@@ -468,6 +468,17 @@ func (s *SQLite) UpdateAccount(account types.Account) error {
 	}
 	if rows != 1 {
 		return fmt.Errorf("error updating account, rows affected: %v", rows)
+	}
+	// Registration accounts can't have keys, so an account that's become one loses any it had.
+	if account.Type == "registration" {
+		_, err = db.ExecContext(
+			ctx,
+			"UPDATE api_key SET key_deleted=TRUE WHERE key_deleted=FALSE AND account_id=?;",
+			account.Identifier,
+		)
+		if err != nil {
+			return fmt.Errorf("error deleting registration account keys: %v", err)
+		}
 	}
 	return nil
 }

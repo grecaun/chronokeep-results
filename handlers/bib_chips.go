@@ -43,7 +43,7 @@ func (h Handler) GetBibChips(c *echo.Context) error {
 		return getAPIError(c, http.StatusBadRequest, "Bad Request", errors.New("no slug/year specified"))
 	}
 	// Get Key
-	mkey, err := database.GetKeyAndAccount(*k)
+	mkey, err := getKeyAndAccount(*k)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Key/Account", err)
 	}
@@ -95,7 +95,7 @@ func (h Handler) AddBibChips(c *echo.Context) error {
 		return getAPIError(c, http.StatusBadRequest, "Bad Request", errors.New("no slug/year specified"))
 	}
 	// Get Key
-	mkey, err := database.GetKeyAndAccount(*k)
+	mkey, err := getKeyAndAccount(*k)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Key/Account", err)
 	}
@@ -151,7 +151,7 @@ func (h Handler) DeleteBibChips(c *echo.Context) error {
 		return getAPIError(c, http.StatusBadRequest, "Bad Request", errors.New("no slug/year specified"))
 	}
 	// Get Key
-	mkey, err := database.GetKeyAndAccount(*k)
+	mkey, err := getKeyAndAccount(*k)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Key/Account", err)
 	}

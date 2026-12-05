@@ -713,7 +713,7 @@ func TestGetBannedEmails(t *testing.T) {
 		"test@test.com",
 		"no2@test.com",
 	}
-	err := database.AddBlockedEmail(emails[0])
+	_, err := database.AddBlockedEmail(emails[0])
 	assert.NoError(t, err)
 	t.Log("Testing valid request.")
 	request = httptest.NewRequest(http.MethodGet, "/blocked/emails/get", strings.NewReader(""))
@@ -873,7 +873,7 @@ func TestRemoveBannedEmail(t *testing.T) {
 		assert.NoError(t, err)
 		return len(emails)
 	}
-	// Unblocking needs a token from blocking that email, or a write key.
+	// Unblocking needs a token from blocking that email, or an admin's write key.
 	expires := time.Now().Add(resubscribeWindow).Unix()
 	for _, tc := range []struct {
 		name   string
@@ -887,6 +887,8 @@ func TestRemoveBannedEmail(t *testing.T) {
 		{"changed expiry", strings.Replace(resubscribeToken("test@test.com", expires), fmt.Sprint(expires), fmt.Sprint(expires+1000), 1), ""},
 		{"invalid key", "", "Bearer not-a-valid-key"},
 		{"read key", "", "Bearer " + variables.knownValues["read"]},
+		{"write key that isn't an admin's", "", "Bearer " + variables.knownValues["write2"]},
+		{"delete key that isn't an admin's", "", "Bearer " + variables.knownValues["delete2"]},
 	} {
 		t.Logf("Testing %s.", tc.name)
 		assert.Equal(t, http.StatusUnauthorized, unblock("test@test.com", tc.token, tc.header))
@@ -895,7 +897,7 @@ func TestRemoveBannedEmail(t *testing.T) {
 	t.Log("Testing valid token.")
 	assert.Equal(t, http.StatusOK, unblock("test@test.com", resubscribeToken("test@test.com", expires), ""))
 	assert.Equal(t, 1, blockedCount())
-	t.Log("Testing write key.")
+	t.Log("Testing an admin's write key.")
 	assert.Equal(t, http.StatusOK, unblock("no2@test.com", "", "Bearer "+variables.knownValues["write"]))
 	assert.Equal(t, 0, blockedCount())
 	t.Log("Testing repeat valid request.")
@@ -903,3 +905,54 @@ func TestRemoveBannedEmail(t *testing.T) {
 	assert.Equal(t, 0, blockedCount())
 }
 
+func TestBlockingAgainDoesNotUnblock(t *testing.T) {
+	_, finalize := setupTests(t)
+	defer finalize(t)
+	h := Handler{}
+	h.Setup()
+	e := echo.New()
+	send := func(handler echo.HandlerFunc, body types.ModifyBannedEmailRequest) *httptest.ResponseRecorder {
+		encoded, err := json.Marshal(body)
+		if err != nil {
+			t.Fatalf("Error encoding request body into json object: %v", err)
+		}
+		request := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(string(encoded)))
+		request.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+		response := httptest.NewRecorder()
+		assert.NoError(t, handler(e.NewContext(request, response)))
+		return response
+	}
+	token := func(response *httptest.ResponseRecorder) string {
+		var resp types.AddBannedEmailResponse
+		assert.NoError(t, json.Unmarshal(response.Body.Bytes(), &resp))
+		return resp.Token
+	}
+	blocked := func(email string) bool {
+		emails, err := database.GetBlockedEmails()
+		assert.NoError(t, err)
+		for _, e := range emails {
+			if e == email {
+				return true
+			}
+		}
+		return false
+	}
+
+	t.Log("Someone unsubscribes.")
+	mine := token(send(h.AddBannedEmail, types.ModifyBannedEmailRequest{Email: "Owner@test.com"}))
+
+	t.Log("Someone else blocking the same email gets a token that looks the same but doesn't work.")
+	theirs := token(send(h.AddBannedEmail, types.ModifyBannedEmailRequest{Email: "Owner@test.com"}))
+	assert.Equal(t, len(mine), len(theirs))
+	assert.Equal(t, http.StatusUnauthorized, send(h.RemoveBannedEmail, types.ModifyBannedEmailRequest{Email: "Owner@test.com", Token: theirs}).Code)
+	assert.True(t, blocked("Owner@test.com"))
+
+	t.Log("Nor does a token for the same email in another case.")
+	other := token(send(h.AddBannedEmail, types.ModifyBannedEmailRequest{Email: "owner@test.com"}))
+	assert.Equal(t, http.StatusUnauthorized, send(h.RemoveBannedEmail, types.ModifyBannedEmailRequest{Email: "Owner@test.com", Token: other}).Code)
+	assert.True(t, blocked("Owner@test.com"))
+
+	t.Log("The owner's own token still works.")
+	assert.Equal(t, http.StatusOK, send(h.RemoveBannedEmail, types.ModifyBannedEmailRequest{Email: "Owner@test.com", Token: mine}).Code)
+	assert.False(t, blocked("Owner@test.com"))
+}

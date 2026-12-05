@@ -39,7 +39,7 @@ func (h Handler) GetResults(c *echo.Context) error {
 		return getAPIError(c, http.StatusBadRequest, "Invalid Request Body", err)
 	}
 	// Get Key
-	mkey, err := database.GetKeyAndAccount(*k)
+	mkey, err := getKeyAndAccount(*k)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Key/Account", err)
 	}
@@ -151,7 +151,7 @@ func (h Handler) GetFinishResults(c *echo.Context) error {
 		return getAPIError(c, http.StatusBadRequest, "Invalid Request Body", err)
 	}
 	// Get Key
-	mkey, err := database.GetKeyAndAccount(*k)
+	mkey, err := getKeyAndAccount(*k)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Key/Account", err)
 	}
@@ -244,7 +244,7 @@ func (h Handler) GetAllResults(c *echo.Context) error {
 		return getAPIError(c, http.StatusBadRequest, "Invalid Request Body", err)
 	}
 	// Get Key
-	mkey, err := database.GetKeyAndAccount(*k)
+	mkey, err := getKeyAndAccount(*k)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Key/Account", err)
 	}
@@ -337,7 +337,7 @@ func (h Handler) GetBibResults(c *echo.Context) error {
 		return getAPIError(c, http.StatusBadRequest, "Invalid Request Body", err)
 	}
 	// Get Key
-	mkey, err := database.GetKeyAndAccount(*k)
+	mkey, err := getKeyAndAccount(*k)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Key/Account", err)
 	}
@@ -418,7 +418,7 @@ func (h Handler) AddResults(c *echo.Context) error {
 		}
 	}
 	// Get Key
-	mkey, err := database.GetKeyAndAccount(*k)
+	mkey, err := getKeyAndAccount(*k)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Key/Account", err)
 	}
@@ -474,7 +474,7 @@ func (h Handler) DeleteResults(c *echo.Context) error {
 		return getAPIError(c, http.StatusBadRequest, "Invalid Request Body", err)
 	}
 	// Get Key
-	mkey, err := database.GetKeyAndAccount(*k)
+	mkey, err := getKeyAndAccount(*k)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Key/Account", err)
 	}

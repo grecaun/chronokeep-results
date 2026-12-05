@@ -179,11 +179,11 @@ func setupTests(t *testing.T) (SetupVariables, func(t *testing.T)) {
 	} {
 		database.AddKey(key)
 	}
-	output.keys[output.accounts[0].Email], err = database.GetAccountKeys(output.accounts[0].Email)
+	output.keys[output.accounts[0].Email], err = database.GetAccountKeys(output.accounts[0].Identifier)
 	if err != nil {
 		t.Fatalf("Unexptected error getting keys: %v", err)
 	}
-	output.keys[output.accounts[1].Email], err = database.GetAccountKeys(output.accounts[1].Email)
+	output.keys[output.accounts[1].Email], err = database.GetAccountKeys(output.accounts[1].Identifier)
 	if err != nil {
 		t.Fatalf("Unexptected error getting keys: %v", err)
 	}
@@ -226,7 +226,7 @@ func setupTests(t *testing.T) (SetupVariables, func(t *testing.T)) {
 		database.AddEvent(event)
 	}
 	for _, account := range output.accounts {
-		tmp, err := database.GetAccountEvents(account.Email)
+		tmp, err := database.GetAccountEvents(account.Identifier)
 		if err != nil {
 			t.Fatalf("Unexpected error getting events: %v", err)
 		}

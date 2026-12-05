@@ -20,6 +20,7 @@ package mysql
 
 import (
 	"chronokeep/results/types"
+	"context"
 	"testing"
 	"time"
 )
@@ -173,7 +174,7 @@ func TestGetAccountKeys(t *testing.T) {
 			ValidUntil:        nil,
 		},
 	}
-	k, err := db.GetAccountKeys(account1.Email)
+	k, err := db.GetAccountKeys(account1.Identifier)
 	if err != nil {
 		t.Fatalf("Error getting account keys: %v", err)
 	}
@@ -182,14 +183,14 @@ func TestGetAccountKeys(t *testing.T) {
 	}
 	db.AddKey(keys[0])
 	db.AddKey(keys[2])
-	k, err = db.GetAccountKeys(account1.Email)
+	k, err = db.GetAccountKeys(account1.Identifier)
 	if err != nil {
 		t.Fatalf("Error getting account keys: %v", err)
 	}
 	if len(k) != 1 {
 		t.Errorf("Expected %v keys found for account but found %v keys.", 1, len(k))
 	}
-	k, err = db.GetAccountKeys(account2.Email)
+	k, err = db.GetAccountKeys(account2.Identifier)
 	if err != nil {
 		t.Fatalf("Error getting account keys: %v", err)
 	}
@@ -198,14 +199,14 @@ func TestGetAccountKeys(t *testing.T) {
 	}
 	db.AddKey(keys[1])
 	db.AddKey(keys[3])
-	k, err = db.GetAccountKeys(account1.Email)
+	k, err = db.GetAccountKeys(account1.Identifier)
 	if err != nil {
 		t.Fatalf("Error getting account keys: %v", err)
 	}
 	if len(k) != 2 {
 		t.Errorf("Expected %v keys found for account but found %v keys.", 2, len(k))
 	}
-	k, err = db.GetAccountKeys(account2.Email)
+	k, err = db.GetAccountKeys(account2.Identifier)
 	if err != nil {
 		t.Fatalf("Error getting account keys: %v", err)
 	}
@@ -458,7 +459,7 @@ func TestUpdateKey(t *testing.T) {
 
 func TestBadDatabaseKey(t *testing.T) {
 	db := badTestSetup(t)
-	_, err := db.GetAccountKeys("")
+	_, err := db.GetAccountKeys(0)
 	if err == nil {
 		t.Fatal("Expected error getting account keys.")
 	}
@@ -482,7 +483,7 @@ func TestBadDatabaseKey(t *testing.T) {
 
 func TestNoDatabaseKey(t *testing.T) {
 	db := MySQL{}
-	_, err := db.GetAccountKeys("")
+	_, err := db.GetAccountKeys(0)
 	if err == nil {
 		t.Fatal("Expected error getting account keys.")
 	}
@@ -504,3 +505,64 @@ func TestNoDatabaseKey(t *testing.T) {
 	}
 }
 
+func TestRegistrationAccountsLoseKeys(t *testing.T) {
+	db, finalize, err := setupTests(t)
+	if err != nil {
+		t.Fatalf("setup error: %v", err)
+	}
+	defer finalize(t)
+	addWithKey := func(email, value string) *types.Account {
+		account, err := db.AddAccount(types.Account{Name: "Key Owner", Email: email, Type: "free"})
+		if err != nil {
+			t.Fatalf("Error adding account: %v", err)
+		}
+		_, err = db.AddKey(types.Key{AccountIdentifier: account.Identifier, Name: "key", Value: value, Type: "write"})
+		if err != nil {
+			t.Fatalf("Error adding key: %v", err)
+		}
+		return account
+	}
+	keyCount := func(account *types.Account) int {
+		keys, err := db.GetAccountKeys(account.Identifier)
+		if err != nil {
+			t.Fatalf("Error getting keys: %v", err)
+		}
+		return len(keys)
+	}
+	kept := addWithKey("kept@test.com", "kept-key-1234")
+
+	t.Log("An account that becomes a registration account loses its keys.")
+	changed := addWithKey("changed@test.com", "changed-key-1234")
+	changed.Type = "registration"
+	if err = db.UpdateAccount(*changed); err != nil {
+		t.Fatalf("Error updating account: %v", err)
+	}
+	if keyCount(changed) != 0 {
+		t.Errorf("Expected a registration account to have no keys, found %v.", keyCount(changed))
+	}
+
+	t.Log("Updating to version 24 deletes the keys registration accounts already have.")
+	old := addWithKey("old@test.com", "old-key-1234")
+	raw, err := db.GetDB()
+	if err != nil {
+		t.Fatalf("Error getting database: %v", err)
+	}
+	ctx, cancelfunc := context.WithTimeout(context.Background(), time.Second*5)
+	defer cancelfunc()
+	_, err = raw.ExecContext(ctx, "UPDATE account SET account_type='registration' WHERE account_id=?;", old.Identifier)
+	if err != nil {
+		t.Fatalf("Error changing account type: %v", err)
+	}
+	if keyCount(old) != 1 {
+		t.Fatalf("Expected the key to still be there before updating, found %v.", keyCount(old))
+	}
+	if err = db.updateTables(23, 24); err != nil {
+		t.Fatalf("Error updating database: %v", err)
+	}
+	if keyCount(old) != 0 {
+		t.Errorf("Expected a registration account to have no keys after updating, found %v.", keyCount(old))
+	}
+	if keyCount(kept) != 1 {
+		t.Errorf("Expected other accounts to keep their keys, found %v.", keyCount(kept))
+	}
+}

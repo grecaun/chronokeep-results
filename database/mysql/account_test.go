@@ -384,7 +384,7 @@ func TestDeleteAccount(t *testing.T) {
 	if dAccount != nil {
 		t.Error("Unexpectedly found a deleted account.")
 	}
-	keys, _ = db.GetAccountKeys(nAccount.Email)
+	keys, _ = db.GetAccountKeys(nAccount.Identifier)
 	if len(keys) != 0 {
 		t.Errorf("expected to find %v keys after deleting account, found %v", 0, len(keys))
 	}
@@ -718,14 +718,14 @@ func TestGetLinkedAccounts(t *testing.T) {
 	subAcc3, err := db.AddAccount(subAccounts[2])
 	assert.NoError(t, err)
 	// verify empty
-	a, err := db.GetLinkedAccounts(acc1.Email)
+	a, err := db.GetLinkedAccounts(acc1.Identifier)
 	if assert.NoError(t, err) {
 		assert.Equal(t, 0, len(a))
 	}
 	// test add valid
 	err = db.LinkAccounts(*acc1, *subAcc1)
 	assert.NoError(t, err)
-	a, err = db.GetLinkedAccounts(acc1.Email)
+	a, err = db.GetLinkedAccounts(acc1.Identifier)
 	if assert.NoError(t, err) {
 		assert.Equal(t, 1, len(a))
 	}
@@ -734,19 +734,19 @@ func TestGetLinkedAccounts(t *testing.T) {
 	assert.NoError(t, err)
 	err = db.LinkAccounts(*acc1, *subAcc3)
 	assert.NoError(t, err)
-	a, err = db.GetLinkedAccounts(acc1.Email)
+	a, err = db.GetLinkedAccounts(acc1.Identifier)
 	if assert.NoError(t, err) {
 		assert.Equal(t, 3, len(a))
 	}
 	// verify empty
-	a, err = db.GetLinkedAccounts(acc2.Email)
+	a, err = db.GetLinkedAccounts(acc2.Identifier)
 	if assert.NoError(t, err) {
 		assert.Equal(t, 0, len(a))
 	}
 	// test add to second
 	err = db.LinkAccounts(*acc2, *subAcc1)
 	assert.NoError(t, err)
-	a, err = db.GetLinkedAccounts(acc2.Email)
+	a, err = db.GetLinkedAccounts(acc2.Identifier)
 	if assert.NoError(t, err) {
 		assert.Equal(t, 1, len(a))
 	}
@@ -781,21 +781,21 @@ func TestLinkAccounts(t *testing.T) {
 	subAcc3, err := db.AddAccount(subAccounts[2])
 	assert.NoError(t, err)
 	// verify empty
-	a, err := db.GetLinkedAccounts(acc1.Email)
+	a, err := db.GetLinkedAccounts(acc1.Identifier)
 	if assert.NoError(t, err) {
 		assert.Equal(t, 0, len(a))
 	}
 	// test add valid
 	err = db.LinkAccounts(*acc1, *subAcc1)
 	assert.NoError(t, err)
-	a, err = db.GetLinkedAccounts(acc1.Email)
+	a, err = db.GetLinkedAccounts(acc1.Identifier)
 	if assert.NoError(t, err) {
 		assert.Equal(t, 1, len(a))
 	}
 	// test re-add
 	err = db.LinkAccounts(*acc1, *subAcc1)
 	assert.NoError(t, err)
-	a, err = db.GetLinkedAccounts(acc1.Email)
+	a, err = db.GetLinkedAccounts(acc1.Identifier)
 	if assert.NoError(t, err) {
 		assert.Equal(t, 1, len(a))
 	}
@@ -804,7 +804,7 @@ func TestLinkAccounts(t *testing.T) {
 	assert.NoError(t, err)
 	err = db.LinkAccounts(*acc1, *subAcc3)
 	assert.NoError(t, err)
-	a, err = db.GetLinkedAccounts(acc1.Email)
+	a, err = db.GetLinkedAccounts(acc1.Identifier)
 	if assert.NoError(t, err) {
 		assert.Equal(t, 3, len(a))
 	}
@@ -820,14 +820,14 @@ func TestLinkAccounts(t *testing.T) {
 	err = db.LinkAccounts(*subAcc1, *subAcc1)
 	assert.Error(t, err)
 	// verify empty
-	a, err = db.GetLinkedAccounts(acc2.Email)
+	a, err = db.GetLinkedAccounts(acc2.Identifier)
 	if assert.NoError(t, err) {
 		assert.Equal(t, 0, len(a))
 	}
 	// test add to second
 	err = db.LinkAccounts(*acc2, *subAcc1)
 	assert.NoError(t, err)
-	a, err = db.GetLinkedAccounts(acc2.Email)
+	a, err = db.GetLinkedAccounts(acc2.Identifier)
 	if assert.NoError(t, err) {
 		assert.Equal(t, 1, len(a))
 	}
@@ -852,7 +852,7 @@ func TestUnlinkAccounts(t *testing.T) {
 	subAcc3, err := db.AddAccount(subAccounts[2])
 	assert.NoError(t, err)
 	// verify empty
-	a, err := db.GetLinkedAccounts(acc1.Email)
+	a, err := db.GetLinkedAccounts(acc1.Identifier)
 	if assert.NoError(t, err) {
 		assert.Equal(t, 0, len(a))
 	}
@@ -863,21 +863,21 @@ func TestUnlinkAccounts(t *testing.T) {
 	assert.NoError(t, err)
 	err = db.LinkAccounts(*acc1, *subAcc3)
 	assert.NoError(t, err)
-	a, err = db.GetLinkedAccounts(acc1.Email)
+	a, err = db.GetLinkedAccounts(acc1.Identifier)
 	if assert.NoError(t, err) {
 		assert.Equal(t, 3, len(a))
 	}
 	// Test unlink
 	err = db.UnlinkAccounts(*acc1, *subAcc1)
 	assert.NoError(t, err)
-	a, err = db.GetLinkedAccounts(acc1.Email)
+	a, err = db.GetLinkedAccounts(acc1.Identifier)
 	if assert.NoError(t, err) {
 		assert.Equal(t, 2, len(a))
 	}
 	// Test re-do of unlink
 	err = db.UnlinkAccounts(*acc1, *subAcc1)
 	assert.NoError(t, err)
-	a, err = db.GetLinkedAccounts(acc1.Email)
+	a, err = db.GetLinkedAccounts(acc1.Identifier)
 	if assert.NoError(t, err) {
 		assert.Equal(t, 2, len(a))
 	}
@@ -886,12 +886,12 @@ func TestUnlinkAccounts(t *testing.T) {
 	assert.NoError(t, err)
 	err = db.UnlinkAccounts(*acc1, *subAcc3)
 	assert.NoError(t, err)
-	a, err = db.GetLinkedAccounts(acc1.Email)
+	a, err = db.GetLinkedAccounts(acc1.Identifier)
 	if assert.NoError(t, err) {
 		assert.Equal(t, 0, len(a))
 	}
 	// verify empty
-	a, err = db.GetLinkedAccounts(acc2.Email)
+	a, err = db.GetLinkedAccounts(acc2.Identifier)
 	if assert.NoError(t, err) {
 		assert.Equal(t, 0, len(a))
 	}
@@ -901,14 +901,14 @@ func TestUnlinkAccounts(t *testing.T) {
 	// test add to second
 	err = db.LinkAccounts(*acc2, *subAcc1)
 	assert.NoError(t, err)
-	a, err = db.GetLinkedAccounts(acc2.Email)
+	a, err = db.GetLinkedAccounts(acc2.Identifier)
 	if assert.NoError(t, err) {
 		assert.Equal(t, 1, len(a))
 	}
 	// test unlink second
 	err = db.UnlinkAccounts(*acc2, *subAcc1)
 	assert.NoError(t, err)
-	a, err = db.GetLinkedAccounts(acc2.Email)
+	a, err = db.GetLinkedAccounts(acc2.Identifier)
 	if assert.NoError(t, err) {
 		assert.Equal(t, 0, len(a))
 	}

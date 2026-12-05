@@ -1202,6 +1202,18 @@ func (p *Postgres) updateTables(oldVersion, newVersion int) error {
 			}
 		}
 	}
+	if oldVersion < 24 && newVersion >= 24 {
+		log.Info("Updating to database version 24.")
+		// Registration accounts can't have keys, so any they have are deleted.
+		_, err := tx.Exec(
+			ctx,
+			"UPDATE api_key SET key_deleted=TRUE WHERE key_deleted=FALSE AND account_id IN (SELECT account_id FROM account WHERE account_type='registration');",
+		)
+		if err != nil {
+			tx.Rollback(ctx)
+			return fmt.Errorf("error updating from version %d to %d: %v", oldVersion, newVersion, err)
+		}
+	}
 	_, err = tx.Exec(
 		ctx,
 		"UPDATE settings SET value=$1 WHERE name='version';",

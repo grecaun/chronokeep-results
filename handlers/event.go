@@ -36,7 +36,7 @@ func (h Handler) GetEvents(c *echo.Context) error {
 		return getAPIError(c, http.StatusUnauthorized, "Key Not Provided in Authorization Header", nil)
 	}
 	// Get Key
-	mkey, err := database.GetKeyAndAccount(*k)
+	mkey, err := getKeyAndAccount(*k)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Key/Account", err)
 	}
@@ -70,7 +70,7 @@ func (h Handler) GetMyEvents(c *echo.Context) error {
 		return getAPIError(c, http.StatusUnauthorized, "Key Not Provided in Authorization Header", nil)
 	}
 	// Get Key
-	mkey, err := database.GetKeyAndAccount(*k)
+	mkey, err := getKeyAndAccount(*k)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Key/Account", err)
 	}
@@ -85,7 +85,7 @@ func (h Handler) GetMyEvents(c *echo.Context) error {
 	if !mkey.Key.IsAllowed(c.Request().Referer()) {
 		return getAPIError(c, http.StatusUnauthorized, "Host Not Allowed", nil)
 	}
-	events, err := database.GetAccountEvents(mkey.Account.Email)
+	events, err := database.GetAccountEvents(mkey.Account.Identifier)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Events", err)
 	}
@@ -108,7 +108,7 @@ func (h Handler) GetEvent(c *echo.Context) error {
 		return getAPIError(c, http.StatusBadRequest, "Invalid Request Body", err)
 	}
 	// Get Key
-	mkey, err := database.GetKeyAndAccount(*k)
+	mkey, err := getKeyAndAccount(*k)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Key/Account", err)
 	}
@@ -189,7 +189,7 @@ func (h Handler) AddEvent(c *echo.Context) error {
 		return getAPIError(c, http.StatusBadRequest, "Validation Error", err)
 	}
 	// Get Key
-	mkey, err := database.GetKeyAndAccount(*k)
+	mkey, err := getKeyAndAccount(*k)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Key/Account", err)
 	}
@@ -245,7 +245,7 @@ func (h Handler) UpdateEvent(c *echo.Context) error {
 		return getAPIError(c, http.StatusBadRequest, "Validation Error", err)
 	}
 	// Get Key
-	mkey, err := database.GetKeyAndAccount(*k)
+	mkey, err := getKeyAndAccount(*k)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Key/Account", err)
 	}
@@ -311,7 +311,7 @@ func (h Handler) DeleteEvent(c *echo.Context) error {
 		return getAPIError(c, http.StatusBadRequest, "Invalid Request Body", err)
 	}
 	// Get Key
-	mkey, err := database.GetKeyAndAccount(*k)
+	mkey, err := getKeyAndAccount(*k)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Key/Account", err)
 	}

@@ -122,23 +122,24 @@ func (p *Postgres) UnblockPhone(phone string) error {
 	return nil
 }
 
-// AddBlockedEmail adds an email address to the blocked emails list
-func (p *Postgres) AddBlockedEmail(email string) error {
+// AddBlockedEmail adds an email address to the blocked emails list. It returns true if the email
+// wasn't on the list already.
+func (p *Postgres) AddBlockedEmail(email string) (bool, error) {
 	db, err := p.GetDB()
 	if err != nil {
-		return err
+		return false, err
 	}
 	ctx, cancelfunc := context.WithTimeout(context.Background(), time.Second*5)
 	defer cancelfunc()
-	_, err = db.Exec(
+	res, err := db.Exec(
 		ctx,
 		"INSERT INTO banned_emails(banned_email) VALUES ($1) ON CONFLICT DO NOTHING;",
 		email,
 	)
 	if err != nil {
-		return fmt.Errorf("error adding blocked email: %v", err)
+		return false, fmt.Errorf("error adding blocked email: %v", err)
 	}
-	return nil
+	return res.RowsAffected() == 1, nil
 }
 
 // AddBlockedEmails adds one or more email addresses to the blocked emails list

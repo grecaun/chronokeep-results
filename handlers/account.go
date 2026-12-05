@@ -46,34 +46,25 @@ func (h Handler) GetAccount(c *echo.Context) error {
 	if account.Type != "admin" && request.Email != nil && account.Email != *request.Email {
 		return getAPIError(c, http.StatusUnauthorized, "Unauthorized", nil)
 	}
-	email := account.Email
+	// pull up the account we're giving information about
 	if request.Email != nil {
-		theAccount, err := findAccount(*request.Email)
+		account, err = findAccount(*request.Email)
 		if err != nil {
 			return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Key Account", err)
 		}
-		if theAccount == nil {
+		if account == nil {
 			return getAPIError(c, http.StatusNotFound, "Account Not Found", nil)
 		}
-		email = theAccount.Email
 	}
-	// pull up the account we're giving information about
-	account, err = database.GetAccount(email)
+	keys, err := database.GetAccountKeys(account.Identifier)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Database Error", err)
 	}
-	if account == nil {
-		return getAPIError(c, http.StatusNotFound, "Account Not Found", nil)
-	}
-	keys, err := database.GetAccountKeys(email)
+	events, err := database.GetAccountEvents(account.Identifier)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Database Error", err)
 	}
-	events, err := database.GetAccountEvents(email)
-	if err != nil {
-		return getAPIError(c, http.StatusInternalServerError, "Database Error", err)
-	}
-	linked, err := database.GetLinkedAccounts(email)
+	linked, err := database.GetLinkedAccounts(account.Identifier)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Database Error", err)
 	}
@@ -220,7 +211,7 @@ func (h Handler) UnlinkAccounts(c *echo.Context) error {
 	if err != nil {
 		return getAPIError(c, http.StatusBadRequest, "Invalid Request", err)
 	}
-	subAccount, err := database.GetAccount(request.Email)
+	subAccount, err := findAccount(request.Email)
 	if err != nil || subAccount == nil {
 		return getAPIError(c, http.StatusNotFound, "Account Not Found", errors.New("sub account not found"))
 	}

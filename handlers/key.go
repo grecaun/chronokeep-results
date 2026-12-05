@@ -41,18 +41,18 @@ func (h Handler) GetKeys(c *echo.Context) error {
 	if account.Type != "admin" && request.Email != nil && account.Email != *request.Email {
 		return getAPIError(c, http.StatusUnauthorized, "Unauthorized", errors.New("not admin / ownership error"))
 	}
-	email := account.Email
 	if request.Email != nil {
-		keyAccount, err := database.GetAccount(*request.Email)
+		// The accounts API says who has the email, and an account that can use results but hasn't
+		// been here yet is made now.
+		account, err = findAccount(*request.Email)
 		if err != nil {
 			return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Key Account", err)
 		}
-		if keyAccount == nil {
+		if account == nil {
 			return getAPIError(c, http.StatusNotFound, "Account Not Found", nil)
 		}
-		email = keyAccount.Email
 	}
-	keys, err := database.GetAccountKeys(email)
+	keys, err := database.GetAccountKeys(account.Identifier)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Keys", err)
 	}
@@ -88,7 +88,9 @@ func (h Handler) AddKey(c *echo.Context) error {
 	accountid := account.Identifier
 	if request.Email != nil {
 		// Getting key account holder for id value.
-		keyAccount, err := database.GetAccount(*request.Email)
+		// The accounts API says who has the email, and an account that can use results but hasn't
+		// been here yet is made now.
+		keyAccount, err := findAccount(*request.Email)
 		if err != nil {
 			return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Key Account", err)
 		}
@@ -135,7 +137,7 @@ func (h Handler) DeleteKey(c *echo.Context) error {
 		return getAPIError(c, http.StatusBadRequest, "Bad Request", errors.New("no key specified"))
 	}
 	// Get Key to be deleted.
-	multiKey, err := database.GetKeyAndAccount(request.Key)
+	multiKey, err := getKeyAndAccount(request.Key)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Key/Account", err)
 	}
@@ -143,7 +145,7 @@ func (h Handler) DeleteKey(c *echo.Context) error {
 		return getAPIError(c, http.StatusNotFound, "Key Not Found", nil)
 	}
 	// Deny access to non admins who do not own the key
-	if account.Type != "admin" && account.Email != multiKey.Account.Email {
+	if account.Type != "admin" && account.Identifier != multiKey.Account.Identifier {
 		return getAPIError(c, http.StatusUnauthorized, "Unauthorized", errors.New("not an admin / ownership error"))
 	}
 	err = database.DeleteKey(*multiKey.Key)
@@ -174,7 +176,7 @@ func (h Handler) UpdateKey(c *echo.Context) error {
 		return getAPIError(c, http.StatusNotFound, "Key Not Found", nil)
 	}
 	// Deny access to non admins who do not own the key
-	if account.Type != "admin" && account.Email != keyAccount.Email {
+	if account.Type != "admin" && account.Identifier != keyAccount.Identifier {
 		return getAPIError(c, http.StatusUnauthorized, "Unauthorized", errors.New("not an admin / ownership error"))
 	}
 	// Registration accounts can't add/update keys.

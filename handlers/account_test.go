@@ -180,7 +180,7 @@ func TestGetAccount(t *testing.T) {
 				assert.Equal(t, acc.Name, resp.Account.Name)
 				assert.Equal(t, acc.Type, resp.Account.Type)
 			}
-			events, err := database.GetAccountEvents(account.Email)
+			events, err := database.GetAccountEvents(account.Identifier)
 			if assert.NoError(t, err) {
 				assert.Equal(t, len(events), len(resp.Events))
 			}
@@ -207,7 +207,7 @@ func TestGetAccount(t *testing.T) {
 			assert.Equal(t, variables.accounts[1].Name, resp.Account.Name)
 			assert.Equal(t, variables.accounts[1].Type, resp.Account.Type)
 		}
-		events, err := database.GetAccountEvents(variables.accounts[1].Email)
+		events, err := database.GetAccountEvents(variables.accounts[1].Identifier)
 		if assert.NoError(t, err) {
 			assert.Equal(t, len(events), len(resp.Events))
 		}
@@ -256,7 +256,7 @@ func TestGetAccount(t *testing.T) {
 				assert.Equal(t, acc.Name, resp.Account.Name)
 				assert.Equal(t, acc.Type, resp.Account.Type)
 			}
-			events, err := database.GetAccountEvents(account.Email)
+			events, err := database.GetAccountEvents(account.Identifier)
 			if assert.NoError(t, err) {
 				assert.Equal(t, len(events), len(resp.Events))
 			}
@@ -767,7 +767,7 @@ func TestLinkAccounts(t *testing.T) {
 			assert.Equal(t, variables.accounts[3].Email, resp.Account.Email)
 			assert.Equal(t, variables.accounts[3].Type, resp.Account.Type)
 		}
-		acc, err := database.GetLinkedAccounts(account.Email)
+		acc, err := database.GetLinkedAccounts(account.Identifier)
 		if assert.NoError(t, err) {
 			assert.Equal(t, 1, len(acc))
 			assert.Equal(t, variables.accounts[3].Name, acc[0].Name)
@@ -1035,7 +1035,7 @@ func TestUnlinkAccounts(t *testing.T) {
 	t.Log("Testing valid request.")
 	err = database.LinkAccounts(variables.accounts[0], variables.accounts[3])
 	assert.NoError(t, err)
-	acc, err := database.GetLinkedAccounts(variables.accounts[0].Email)
+	acc, err := database.GetLinkedAccounts(variables.accounts[0].Identifier)
 	if assert.NoError(t, err) {
 		assert.Equal(t, 1, len(acc))
 	}
@@ -1061,7 +1061,7 @@ func TestUnlinkAccounts(t *testing.T) {
 	c = e.NewContext(request, response)
 	if assert.NoError(t, h.UnlinkAccounts(c)) {
 		assert.Equal(t, http.StatusOK, response.Code)
-		acc, err := database.GetLinkedAccounts(account.Email)
+		acc, err := database.GetLinkedAccounts(account.Identifier)
 		if assert.NoError(t, err) {
 			assert.Equal(t, 0, len(acc))
 		}

@@ -60,7 +60,11 @@ their bib, and clears `duplicate_bib`.
 Anyone can add an email to the blocked list with `POST /blocked/emails/add`, which is how the
 unsubscribe link in emails works. The answer has a `token` that lets that email be taken off the
 list again with `POST /blocked/emails/unblock` for the next 24 hours, so someone who unsubscribed
-by mistake can undo it. Otherwise unblocking needs a write or delete key. The tokens are signed with
+by mistake can undo it. Only the request that put the email on the list gets a working token: one for
+an email that was already there looks the same but doesn't work, so nobody can unblock someone else's
+email by blocking it again, or find out who's on the list. The token is for the email exactly as it
+was sent, so it can't take off the same address in another case. Otherwise unblocking needs a write
+or delete key that belongs to an admin. The tokens are signed with
 `SECRET_KEY`. Each IP address can make 10 requests to the add and unblock routes at once, then one
 every 6 seconds; anything more gets a 429. The IP is found the same way as for probe bans
 (see below), so clients behind nginx are counted apart and nobody can fake theirs.
@@ -161,13 +165,28 @@ a placeholder (`released-<id>@accounts.invalid`). A row tied to an account gets 
 back the next time it's seen. Looking an account up by email asks the accounts API who has the email,
 rather than trusting a row here that might still have it.
 
+Events, keys and the rest of results' tables point at the row's id, not its email, so an account
+keeps everything when it changes its email in the accounts API.
+
 Only registration accounts can be linked. A paid account that tries to link any other account is told
 the account wasn't found, the same as for an email nobody has, so linking can't be used to find out
 what type of account an email has.
 
+Registration accounts only work with participants: they can see and change the participants of the
+events of the accounts they're linked to, and see those events and their years. They can't add,
+change or delete events or event years, can't own an event (an admin adding an event for one gets a
+400), and can't have keys: an account loses its keys when it becomes a registration account, and
+updating to database version 24 deletes the keys registration accounts already had.
+
+API keys aren't checked with the accounts API on each request. Instead results asks the accounts API's
+internal `/accounts/inactive` when it starts and every minute after, and a key whose account was
+deleted, was locked by an admin, or can't use results anymore is treated as not found. If the
+accounts API can't be reached, the last list it gave stays in use. A key whose account is a
+registration account isn't taken either.
+
 If the accounts API turns down `INTERNAL_KEY`, results logs it as an error rather than treating it
 as a bad token. Account routes answer 401 while the accounts API can't be reached; API keys keep
-working.
+working, apart from those of accounts it said were inactive before it went down.
 
 The old password and token columns are left in the account table, since the accounts API's
 `-import` reads passwords from them.

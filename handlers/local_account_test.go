@@ -141,7 +141,7 @@ func TestLocalAccountNeverTakesAnotherAccountsRow(t *testing.T) {
 	variables, finalize := setupTests(t)
 	defer finalize(t)
 	owner := variables.accounts[1]
-	events, err := database.GetAccountEvents(owner.Email)
+	events, err := database.GetAccountEvents(owner.Identifier)
 	assert.NoError(t, err)
 	assert.NotEmpty(t, events)
 
@@ -152,7 +152,7 @@ func TestLocalAccountNeverTakesAnotherAccountsRow(t *testing.T) {
 		assert.NotEqual(t, owner.Identifier, account.Identifier)
 		assert.Equal(t, owner.Email, account.Email)
 	}
-	mine, err := database.GetAccountEvents(owner.Email)
+	mine, err := database.GetAccountEvents(account.Identifier)
 	assert.NoError(t, err)
 	assert.Empty(t, mine, "the new account doesn't get the old one's events")
 	old, err := database.GetAccountByID(owner.Identifier)
@@ -208,9 +208,13 @@ func TestAddLinkedAccountDoesNotRestoreDeletedAccount(t *testing.T) {
 	assert.NoError(t, database.DeleteAccount(owner.Identifier))
 	response := sendAs(t, h.AddLinkedAccount, variables.accounts[2], types.AddLinkedAccountRequest{Name: "Someone", Email: owner.Email, Password: "password"})
 	assert.Equal(t, http.StatusOK, response.Code)
-	events, err := database.GetAccountEvents(owner.Email)
-	assert.NoError(t, err)
-	assert.Empty(t, events)
+	added, err := database.GetAccount(owner.Email)
+	if assert.NoError(t, err) && assert.NotNil(t, added) {
+		assert.NotEqual(t, owner.Identifier, added.Identifier)
+		events, err := database.GetAccountEvents(added.Identifier)
+		assert.NoError(t, err)
+		assert.Empty(t, events)
+	}
 }
 
 func TestFindAccount(t *testing.T) {

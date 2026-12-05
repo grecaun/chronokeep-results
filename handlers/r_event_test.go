@@ -25,6 +25,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/labstack/echo/v5"
 	"github.com/stretchr/testify/assert"
@@ -182,7 +183,7 @@ func TestRGetEvents(t *testing.T) {
 		assert.Equal(t, http.StatusOK, response.Code)
 		var resp types.GetEventsResponse
 		if assert.NoError(t, json.Unmarshal(response.Body.Bytes(), &resp)) {
-			events, err := database.GetAccountEvents(variables.accounts[1].Email)
+			events, err := database.GetAccountEvents(variables.accounts[1].Identifier)
 			if assert.NoError(t, err) {
 				assert.Equal(t, len(events), len(resp.Events))
 				for _, outer := range events {
@@ -230,7 +231,7 @@ func TestRGetEvents(t *testing.T) {
 		assert.Equal(t, http.StatusOK, response.Code)
 		var resp types.GetEventsResponse
 		if assert.NoError(t, json.Unmarshal(response.Body.Bytes(), &resp)) {
-			events, err := database.GetAccountEvents(variables.accounts[1].Email)
+			events, err := database.GetAccountEvents(variables.accounts[1].Identifier)
 			if assert.NoError(t, err) {
 				assert.Equal(t, len(events), len(resp.Events))
 				for _, outer := range events {
@@ -1809,3 +1810,75 @@ func TestRDeleteEvent(t *testing.T) {
 	}
 }
 
+
+func TestRegistrationAccountsCannotChangeEvents(t *testing.T) {
+	variables, finalize := setupTests(t)
+	defer finalize(t)
+	h := Handler{}
+	h.Setup()
+	admin := variables.accounts[0]
+	registration := variables.accounts[3]
+	assert.Equal(t, "registration", registration.Type)
+	newEvent := types.Event{
+		Name:             "Registration Event",
+		CertificateName:  "An Event",
+		Slug:             "regevent",
+		ContactEmail:     "email@test.com",
+		AccessRestricted: false,
+		Type:             "distance",
+	}
+
+	t.Log("A registration account can't add an event, or be made the owner of one.")
+	assert.Equal(t, http.StatusUnauthorized, sendAs(t, h.RAddEvent, registration, types.AddEventRequest{Event: newEvent}).Code)
+	assert.Equal(t, http.StatusUnauthorized, sendAs(t, h.RAddEvent, registration, types.AddEventRequest{Email: &registration.Email, Event: newEvent}).Code)
+	assert.Equal(t, http.StatusBadRequest, sendAs(t, h.RAddEvent, admin, types.AddEventRequest{Email: &registration.Email, Event: newEvent}).Code)
+	added, err := database.GetEvent("regevent")
+	assert.NoError(t, err)
+	assert.Nil(t, added)
+
+	t.Log("It can't change an event, even one it owns from before it was a registration account.")
+	owned, err := database.AddEvent(types.Event{
+		AccountIdentifier: registration.Identifier,
+		Name:              "Owned Event",
+		CertificateName:   "An Event",
+		Slug:              "ownedevent",
+		ContactEmail:      "email@test.com",
+		Type:              "distance",
+	})
+	if !assert.NoError(t, err) || !assert.NotNil(t, owned) {
+		t.FailNow()
+	}
+	year := types.RequestYear{
+		Year:        "2022",
+		DateTime:    "2022/04/06 09:00:00 -07:00",
+		DaysAllowed: 1,
+		RankingType: "chip",
+	}
+	_, err = database.AddEventYear(types.EventYear{
+		EventIdentifier: owned.Identifier,
+		Year:            "2021",
+		DateTime:        time.Date(2021, 4, 6, 9, 0, 0, 0, time.UTC),
+		DaysAllowed:     1,
+		RankingType:     "chip",
+	})
+	assert.NoError(t, err)
+	update := *owned
+	update.Name = "Renamed Event"
+	assert.Equal(t, http.StatusUnauthorized, sendAs(t, h.RUpdateEvent, registration, types.UpdateEventRequest{Event: update}).Code)
+	assert.Equal(t, http.StatusUnauthorized, sendAs(t, h.RAddEventYear, registration, types.ModifyEventYearRequest{Slug: owned.Slug, EventYear: year}).Code)
+	year.Year = "2021"
+	assert.Equal(t, http.StatusUnauthorized, sendAs(t, h.RUpdateEventYear, registration, types.ModifyEventYearRequest{Slug: owned.Slug, EventYear: year}).Code)
+	assert.Equal(t, http.StatusUnauthorized, sendAs(t, h.RDeleteEventYear, registration, types.DeleteEventYearRequest{Slug: owned.Slug, Year: "2021"}).Code)
+	assert.Equal(t, http.StatusUnauthorized, sendAs(t, h.RDeleteEvent, registration, types.DeleteEventRequest{Slug: owned.Slug}).Code)
+	still, err := database.GetEvent(owned.Slug)
+	if assert.NoError(t, err) && assert.NotNil(t, still) {
+		assert.Equal(t, "Owned Event", still.Name)
+	}
+	years, err := database.GetEventYears(owned.Slug)
+	if assert.NoError(t, err) {
+		assert.Len(t, years, 1)
+	}
+
+	t.Log("It can still see the events and years it works with.")
+	assert.Equal(t, http.StatusOK, sendAs(t, h.RGetEvents, registration, types.GetREventsRequest{}).Code)
+}

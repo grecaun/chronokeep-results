@@ -125,7 +125,7 @@ func (h Handler) StreamResults(c *echo.Context) error {
 	if slug == "" {
 		return getAPIError(c, http.StatusBadRequest, "Slug Not Provided", nil)
 	}
-	mkey, err := database.GetKeyAndAccount(*k)
+	mkey, err := getKeyAndAccount(*k)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Key/Account", err)
 	}

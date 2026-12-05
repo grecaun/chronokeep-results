@@ -61,7 +61,7 @@ func TestOnlyRegistrationAccountsLink(t *testing.T) {
 	free := variables.accounts[1]
 	response := sendAs(t, h.LinkAccounts, admin, types.DeleteAccountRequest{Email: free.Email})
 	assert.Equal(t, http.StatusBadRequest, response.Code)
-	linked, err := database.GetLinkedAccounts(admin.Email)
+	linked, err := database.GetLinkedAccounts(admin.Identifier)
 	assert.NoError(t, err)
 	assert.Empty(t, linked)
 
@@ -72,7 +72,7 @@ func TestOnlyRegistrationAccountsLink(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, other.Code)
 	assert.Equal(t, missing.Code, other.Code)
 	assert.Equal(t, missing.Body.String(), other.Body.String())
-	linked, err = database.GetLinkedAccounts(paid.Email)
+	linked, err = database.GetLinkedAccounts(paid.Identifier)
 	assert.NoError(t, err)
 	assert.Empty(t, linked)
 }
@@ -103,7 +103,7 @@ func TestAddLinkedAccount(t *testing.T) {
 		assert.Equal(t, "user", added.Type)
 		assert.Equal(t, map[string]string{"results": "registration"}, added.Access)
 	}
-	linked, err := database.GetLinkedAccounts(paid.Email)
+	linked, err := database.GetLinkedAccounts(paid.Identifier)
 	if assert.NoError(t, err) && assert.Len(t, linked, 1) {
 		assert.Equal(t, "helper@test.com", linked[0].Email)
 	}
