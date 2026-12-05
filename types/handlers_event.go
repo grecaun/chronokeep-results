@@ -27,6 +27,17 @@ type GetEventsResponse struct {
 	Events []Event `json:"events"`
 }
 
+// EventWithYears is an event and every one of its years.
+type EventWithYears struct {
+	Event Event       `json:"event"`
+	Years []EventYear `json:"years"`
+}
+
+// GetEventsWithYearsResponse is the account's events, each with every one of its years.
+type GetEventsWithYearsResponse struct {
+	Events []EventWithYears `json:"events"`
+}
+
 // GetEventResponse Struct used for the response of a Get Event request.
 type GetEventResponse struct {
 	Event        Event               `json:"event"`

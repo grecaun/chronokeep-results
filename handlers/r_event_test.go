@@ -334,6 +334,112 @@ func TestRGetEvents(t *testing.T) {
 	}
 }
 
+func TestRGetEventsWithYears(t *testing.T) {
+	// POST, /r/event/years
+	variables, finalize := setupTests(t)
+	defer finalize(t)
+	e := echo.New()
+	h := Handler{}
+	call := func(email string, body string) *httptest.ResponseRecorder {
+		token, _, err := createTokens(email)
+		if err != nil {
+			t.Fatalf("Error creating test tokens: %v", err)
+		}
+		for _, account := range variables.accounts {
+			if account.Email == email {
+				if err := setToken(account, *token); err != nil {
+					t.Fatalf("Error updating test tokens: %v", err)
+				}
+			}
+		}
+		request := httptest.NewRequest(http.MethodPost, "/r/event/years", strings.NewReader(body))
+		request.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+		request.Header.Set(echo.HeaderAuthorization, "Bearer "+*token)
+		response := httptest.NewRecorder()
+		assert.NoError(t, h.RGetEventsWithYears(e.NewContext(request, response)))
+		return response
+	}
+	// matches checks the response has each of the account's events with all of its years
+	matches := func(response *httptest.ResponseRecorder, owner types.Account) {
+		var resp types.GetEventsWithYearsResponse
+		if !assert.NoError(t, json.Unmarshal(response.Body.Bytes(), &resp)) {
+			return
+		}
+		events, err := database.GetAccountEvents(owner.Identifier)
+		if !assert.NoError(t, err) {
+			return
+		}
+		assert.Equal(t, len(events), len(resp.Events))
+		withYears := 0
+		for _, event := range events {
+			found := false
+			for _, inner := range resp.Events {
+				if inner.Event.Slug != event.Slug {
+					continue
+				}
+				found = true
+				assert.True(t, event.Equals(&inner.Event))
+				years, err := database.GetEventYears(event.Slug)
+				if assert.NoError(t, err) {
+					assert.Equal(t, len(years), len(inner.Years))
+					for _, year := range years {
+						named := false
+						for _, got := range inner.Years {
+							if got.Year == year.Year {
+								named = true
+								assert.True(t, year.DateTime.Equal(got.DateTime))
+								assert.Equal(t, year.DaysAllowed, got.DaysAllowed)
+								assert.Equal(t, year.RankingType, got.RankingType)
+							}
+						}
+						assert.True(t, named, "year %s of %s", year.Year, event.Slug)
+					}
+				}
+				if len(inner.Years) > 0 {
+					withYears++
+				}
+			}
+			assert.True(t, found, "event %s", event.Slug)
+		}
+		// the test events have years, so this isn't passing on empty lists
+		assert.Greater(t, withYears, 0)
+	}
+	t.Log("Testing no token.")
+	request := httptest.NewRequest(http.MethodPost, "/r/event/years", strings.NewReader(""))
+	request.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+	response := httptest.NewRecorder()
+	if assert.NoError(t, h.RGetEventsWithYears(e.NewContext(request, response))) {
+		assert.Equal(t, http.StatusUnauthorized, response.Code)
+	}
+	t.Log("Testing bad request.")
+	response = call(variables.accounts[1].Email, "////")
+	assert.Equal(t, http.StatusBadRequest, response.Code)
+	t.Log("Testing valid request -- self.")
+	response = call(variables.accounts[1].Email, "")
+	if assert.Equal(t, http.StatusOK, response.Code) {
+		matches(response, variables.accounts[1])
+	}
+	t.Log("Testing valid request -- admin for other.")
+	body, _ := json.Marshal(types.GetREventsRequest{Email: &variables.accounts[1].Email})
+	response = call(variables.accounts[0].Email, string(body))
+	if assert.Equal(t, http.StatusOK, response.Code) {
+		matches(response, variables.accounts[1])
+	}
+	t.Log("Testing invalid request -- non-admin for other.")
+	response = call(variables.accounts[2].Email, string(body))
+	assert.Equal(t, http.StatusUnauthorized, response.Code)
+	t.Log("Testing unknown email.")
+	email := "unknown@test.com"
+	body, _ = json.Marshal(types.GetREventsRequest{Email: &email})
+	response = call(variables.accounts[0].Email, string(body))
+	if assert.Equal(t, http.StatusOK, response.Code) {
+		var resp types.GetEventsWithYearsResponse
+		if assert.NoError(t, json.Unmarshal(response.Body.Bytes(), &resp)) {
+			assert.Empty(t, resp.Events)
+		}
+	}
+}
+
 func TestRAddEvent(t *testing.T) {
 	// POST, /r/event/add
 	variables, finalize := setupTests(t)

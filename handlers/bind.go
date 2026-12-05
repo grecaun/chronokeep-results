@@ -96,6 +96,7 @@ func (h Handler) BindRestricted(group *echo.Group) {
 	group.DELETE("/key/delete", h.DeleteKey)
 	// Event handlers (restricted for website use)
 	group.POST("/r/event", h.RGetEvents)
+	group.POST("/r/event/years", h.RGetEventsWithYears)
 	group.POST("/r/event/add", h.RAddEvent)
 	group.PUT("/r/event/update", h.RUpdateEvent)
 	group.DELETE("/r/event/delete", h.RDeleteEvent)

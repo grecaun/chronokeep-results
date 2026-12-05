@@ -66,6 +66,65 @@ func (h Handler) RGetEvents(c *echo.Context) error {
 	})
 }
 
+// RGetEventsWithYears Used with a JWT for the website to get an account's events, each with every
+// one of its years, so the website can list every year of every event. Admins can ask for another
+// account's by email, as with RGetEvents.
+func (h Handler) RGetEventsWithYears(c *echo.Context) error {
+	var request types.GetREventsRequest
+	if err := c.Bind(&request); err != nil {
+		return getAPIError(c, http.StatusBadRequest, "Invalid Request Body", err)
+	}
+	account, err := verifyToken(c.Request())
+	if err != nil {
+		return getAPIError(c, http.StatusUnauthorized, "Unauthorized Token", err)
+	}
+	if account == nil {
+		return getAPIError(c, http.StatusNotFound, "Account Not Found", nil)
+	}
+	if account.Type != "admin" && request.Email != nil && account.Email != *request.Email {
+		return getAPIError(c, http.StatusUnauthorized, "Unauthorized", errors.New("ownership error"))
+	}
+	output := make([]types.EventWithYears, 0)
+	if request.Email != nil {
+		account, err = findAccount(*request.Email)
+		if err != nil {
+			return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Account", err)
+		}
+		// An email nobody has has no events.
+		if account == nil {
+			return c.JSON(http.StatusOK, types.GetEventsWithYearsResponse{
+				Events: output,
+			})
+		}
+	}
+	events, err := database.GetAccountEvents(account.Identifier)
+	if err != nil {
+		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Events", err)
+	}
+	// every year at once, rather than asking for each event's
+	years, err := database.GetAllEventYears()
+	if err != nil {
+		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Event Years", err)
+	}
+	eventYears := make(map[int64][]types.EventYear)
+	for _, year := range years {
+		eventYears[year.EventIdentifier] = append(eventYears[year.EventIdentifier], year)
+	}
+	for _, event := range events {
+		found := eventYears[event.Identifier]
+		if found == nil {
+			found = make([]types.EventYear, 0)
+		}
+		output = append(output, types.EventWithYears{
+			Event: event,
+			Years: found,
+		})
+	}
+	return c.JSON(http.StatusOK, types.GetEventsWithYearsResponse{
+		Events: output,
+	})
+}
+
 // RAddEvent Used with a JWT for the website to add an event.
 func (h Handler) RAddEvent(c *echo.Context) error {
 	var request types.AddEventRequest
