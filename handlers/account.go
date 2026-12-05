@@ -126,9 +126,13 @@ func (h Handler) LinkAccounts(c *echo.Context) error {
 	if err != nil || subAccount == nil {
 		return getAPIError(c, http.StatusNotFound, "Account Not Found", errors.New("sub account not found"))
 	}
-	// linked accounts are only for registering people
+	// linked accounts are only for registering people. Only admins are told why, so paid accounts
+	// can't use this to find out which emails have other types of account.
 	if "registration" != subAccount.Type {
-		return getAPIError(c, http.StatusBadRequest, "Only Registration Accounts Can Be Linked", nil)
+		if account.Type == "admin" {
+			return getAPIError(c, http.StatusBadRequest, "Only Registration Accounts Can Be Linked", nil)
+		}
+		return getAPIError(c, http.StatusNotFound, "Account Not Found", errors.New("sub account not a registration account"))
 	}
 	err = database.LinkAccounts(*account, *subAccount)
 	if err != nil {

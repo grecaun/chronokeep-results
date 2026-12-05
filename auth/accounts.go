@@ -80,6 +80,7 @@ type Accounts interface {
 	Verify(token string) (*Account, string, error)
 	// GetAccount looks up an account by email.
 	GetAccount(email string) (*Account, error)
+	GetAccountByID(id int64) (*Account, error)
 	// AddAccount adds an account that can only use results, as the given type.
 	AddAccount(name, email, password, accessType string) (*Account, error)
 }
@@ -190,6 +191,30 @@ func (a *AccountsAPI) GetAccount(email string) (*Account, error) {
 		return nil, ErrNotFound
 	}
 	return nil, fmt.Errorf("accounts api answered get account with %v", status)
+}
+
+// GetAccountByID asks the accounts API for the account with this id.
+func (a *AccountsAPI) GetAccountByID(id int64) (*Account, error) {
+	var response struct {
+		Account Account `json:"account"`
+	}
+	status, err := a.post(
+		"/account",
+		map[string]int64{
+			"id": id,
+		},
+		&response,
+	)
+	if err != nil {
+		return nil, err
+	}
+	switch status {
+	case http.StatusOK:
+		return &response.Account, nil
+	case http.StatusNotFound:
+		return nil, ErrNotFound
+	}
+	return nil, fmt.Errorf("accounts api answered get account by id with %v", status)
 }
 
 // AddAccount asks the accounts API to add an account that can only use results, as the given type,

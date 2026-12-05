@@ -64,6 +64,17 @@ func TestOnlyRegistrationAccountsLink(t *testing.T) {
 	linked, err := database.GetLinkedAccounts(admin.Email)
 	assert.NoError(t, err)
 	assert.Empty(t, linked)
+
+	t.Log("A paid account gets the same answer for an account that isn't a registration account as for one that doesn't exist.")
+	paid := variables.accounts[2]
+	other := sendAs(t, h.LinkAccounts, paid, types.DeleteAccountRequest{Email: admin.Email})
+	missing := sendAs(t, h.LinkAccounts, paid, types.DeleteAccountRequest{Email: "nobody@test.com"})
+	assert.Equal(t, http.StatusNotFound, other.Code)
+	assert.Equal(t, missing.Code, other.Code)
+	assert.Equal(t, missing.Body.String(), other.Body.String())
+	linked, err = database.GetLinkedAccounts(paid.Email)
+	assert.NoError(t, err)
+	assert.Empty(t, linked)
 }
 
 func TestAddLinkedAccount(t *testing.T) {
