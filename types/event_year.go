@@ -47,7 +47,7 @@ type RequestYear struct {
 	Year        string `json:"year" validate:"required"`
 	DateTime    string `json:"date_time"`
 	DaysAllowed int    `json:"days_allowed"`
-	RankingType string `json:"ranking_type"`
+	RankingType string `json:"ranking_type" validate:"omitempty,oneof=gun chip mixed"`
 }
 
 type AllEventYear struct {
@@ -88,10 +88,17 @@ func (e *EventYear) Validate(validate *validator.Validate) error {
 	return validate.Struct(e)
 }
 
-// Validate Ensures valid data in the structure.
+// Validate Ensures valid data in the structure: a year, a date that can be read, days allowed that
+// aren't negative, and a known ranking type, if one's given.
 func (e *RequestYear) Validate(validate *validator.Validate) error {
 	if !validYear(e.Year) {
 		return errors.New("invalid year (only numbers and - allowed)")
+	}
+	if _, ok := e.parseDateTime(); !ok {
+		return errors.New("invalid date")
+	}
+	if e.DaysAllowed < 0 {
+		return errors.New("days allowed can't be negative")
 	}
 	return validate.Struct(e)
 }
@@ -109,15 +116,23 @@ func (e RequestYear) ToYear() EventYear {
 // GetDateTime Gets a time.Time object from the RequestYear. Falls back to the current time
 // if the DateTime value cannot be parsed.
 func (e RequestYear) GetDateTime() time.Time {
+	if d, ok := e.parseDateTime(); ok {
+		return d
+	}
+	return time.Now()
+}
+
+// parseDateTime reads DateTime in any of the formats the API takes, and says whether it could.
+func (e RequestYear) parseDateTime() (time.Time, bool) {
 	for _, layout := range []string{
 		time.RFC3339,
 		"2006/01/02 15:04:05 -07:00",
 		"2006/01/02 15:04:05",
 	} {
 		if d, err := time.Parse(layout, e.DateTime); err == nil {
-			return d
+			return d, true
 		}
 	}
-	return time.Now()
+	return time.Time{}, false
 }
 

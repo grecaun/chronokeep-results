@@ -996,7 +996,7 @@ func TestRAddEventYear(t *testing.T) {
 	response = httptest.NewRecorder()
 	c = e.NewContext(request, response)
 	if assert.NoError(t, h.RAddEventYear(c)) {
-		assert.Equal(t, http.StatusOK, response.Code)
+		assert.Equal(t, http.StatusBadRequest, response.Code)
 	}
 	// test token for wrong account //->//
 	t.Log("Test token with embeded email not belonging to account it is attached to.")
@@ -1407,7 +1407,7 @@ func TestRUpdateEventYear(t *testing.T) {
 	response = httptest.NewRecorder()
 	c = e.NewContext(request, response)
 	if assert.NoError(t, h.RUpdateEventYear(c)) {
-		assert.Equal(t, http.StatusOK, response.Code)
+		assert.Equal(t, http.StatusBadRequest, response.Code)
 	}
 	// test token for wrong account //->//
 	t.Log("Test token with embeded email not belonging to account it is attached to.")

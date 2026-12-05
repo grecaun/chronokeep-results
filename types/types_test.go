@@ -57,12 +57,31 @@ func TestRequestYearToYearCopiesFields(t *testing.T) {
 func TestYearValidation(t *testing.T) {
 	v := validator.New()
 	for _, year := range []string{"2024", "2024-2", "2024-half", "A1"} {
-		assert.NoError(t, (&RequestYear{Year: year}).Validate(v), year)
+		assert.NoError(t, (&RequestYear{Year: year, DateTime: "2024/05/06 07:08:09"}).Validate(v), year)
 		assert.NoError(t, (&EventYear{Year: year, DateTime: time.Now()}).Validate(v), year)
 	}
 	for _, year := range []string{"", "2024 2", "2024/2", "2024_2", "../etc"} {
-		assert.Error(t, (&RequestYear{Year: year}).Validate(v), year)
+		assert.Error(t, (&RequestYear{Year: year, DateTime: "2024/05/06 07:08:09"}).Validate(v), year)
 		assert.Error(t, (&EventYear{Year: year}).Validate(v), year)
+	}
+}
+
+func TestRequestYearValidation(t *testing.T) {
+	v := validator.New()
+	valid := RequestYear{Year: "2024", DateTime: "2024-05-06T07:08:09.000Z", DaysAllowed: 1, RankingType: "chip"}
+	assert.NoError(t, valid.Validate(v))
+	for _, ranking := range []string{"", "gun", "chip", "mixed"} {
+		year := valid
+		year.RankingType = ranking
+		assert.NoError(t, year.Validate(v), ranking)
+	}
+	for name, year := range map[string]RequestYear{
+		"no date":       {Year: "2024", RankingType: "gun"},
+		"bad date":      {Year: "2024", DateTime: "2024/05 07:08:09", RankingType: "gun"},
+		"negative days": {Year: "2024", DateTime: "2024/05/06 07:08:09", DaysAllowed: -1, RankingType: "gun"},
+		"bad ranking":   {Year: "2024", DateTime: "2024/05/06 07:08:09", RankingType: "fastest"},
+	} {
+		assert.Error(t, year.Validate(v), name)
 	}
 }
 

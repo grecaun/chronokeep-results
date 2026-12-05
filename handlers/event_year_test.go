@@ -722,7 +722,7 @@ func TestAddEventYear(t *testing.T) {
 	response = httptest.NewRecorder()
 	c = e.NewContext(request, response)
 	if assert.NoError(t, h.AddEventYear(c)) {
-		assert.Equal(t, http.StatusOK, response.Code)
+		assert.Equal(t, http.StatusBadRequest, response.Code)
 	}
 }
 
@@ -964,7 +964,7 @@ func TestUpdateEventYear(t *testing.T) {
 	response = httptest.NewRecorder()
 	c = e.NewContext(request, response)
 	if assert.NoError(t, h.UpdateEventYear(c)) {
-		assert.Equal(t, http.StatusOK, response.Code)
+		assert.Equal(t, http.StatusBadRequest, response.Code)
 	}
 }
 
