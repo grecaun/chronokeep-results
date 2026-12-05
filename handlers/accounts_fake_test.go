@@ -80,14 +80,41 @@ func (f *fakeAccounts) Verify(token string) (*auth.Account, string, error) {
 	}, account.Type, nil
 }
 
+// GetAccount finds an account by email: one results hasn't seen yet, or one it keeps, by the id it's tied
+// to or the one Verify gives it.
 func (f *fakeAccounts) GetAccount(email string) (*auth.Account, error) {
 	f.lock.Lock()
-	defer f.lock.Unlock()
-	account, ok := f.only[email]
-	if !ok {
+	for e, account := range f.only {
+		if strings.EqualFold(e, email) && !f.gone[account.Identifier] {
+			f.lock.Unlock()
+			return &account, nil
+		}
+	}
+	f.lock.Unlock()
+	account, err := database.GetAccount(email)
+	if err != nil {
+		return nil, err
+	}
+	if account == nil {
 		return nil, auth.ErrNotFound
 	}
-	return &account, nil
+	id := account.AuthIdentifier
+	if id == 0 {
+		id = 1000 + account.Identifier
+	}
+	f.lock.Lock()
+	gone := f.gone[id]
+	f.lock.Unlock()
+	if gone {
+		return nil, auth.ErrNotFound
+	}
+	return &auth.Account{
+		Identifier: id,
+		Name:       account.Name,
+		Email:      account.Email,
+		Type:       "user",
+		Access:     map[string]string{auth.Service: account.Type},
+	}, nil
 }
 
 func (f *fakeAccounts) AddAccount(name, email, password, accessType string) (*auth.Account, error) {
@@ -110,37 +137,6 @@ func (f *fakeAccounts) AddAccount(name, email, password, accessType string) (*au
 	}
 	f.only[email] = account
 	return &account, nil
-}
-
-// GetAccountByID finds an account the way GetAccount does, by the id the fake gives it: 1000 more
-// than the account results keeps for it, or the id it was added with.
-func (f *fakeAccounts) GetAccountByID(id int64) (*auth.Account, error) {
-	f.lock.Lock()
-	gone := f.gone[id]
-	for _, account := range f.only {
-		if account.Identifier == id && !gone {
-			f.lock.Unlock()
-			return &account, nil
-		}
-	}
-	f.lock.Unlock()
-	if gone || id <= 1000 {
-		return nil, auth.ErrNotFound
-	}
-	account, err := database.GetAccountByID(id - 1000)
-	if err != nil {
-		return nil, err
-	}
-	if account == nil {
-		return nil, auth.ErrNotFound
-	}
-	return &auth.Account{
-		Identifier: id,
-		Name:       account.Name,
-		Email:      account.Email,
-		Type:       "user",
-		Access:     map[string]string{auth.Service: account.Type},
-	}, nil
 }
 
 // fake returns the fake accounts API the tests are using.

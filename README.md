@@ -155,9 +155,11 @@ before the accounts API keep their events and keys, and from then on its name, e
 copied from the accounts API on each request. An account the accounts API has that results hasn't
 seen yet is added when it first logs in or is linked.
 
-A row is only ever matched to the account it belongs to. If an email moves to another account, the
-row that had it is given its account's current email (or a placeholder if that account is gone), and a
-deleted row is only brought back for the account it was deleted from.
+A row is only ever matched to the account it belongs to. The accounts API decides who has an email,
+so when an account has an email another row here still has, deleted or not, that row gives it up for
+a placeholder (`released-<id>@accounts.invalid`). A row tied to an account gets that account's email
+back the next time it's seen. Looking an account up by email asks the accounts API who has the email,
+rather than trusting a row here that might still have it.
 
 Only registration accounts can be linked. A paid account that tries to link any other account is told
 the account wasn't found, the same as for an email nobody has, so linking can't be used to find out
