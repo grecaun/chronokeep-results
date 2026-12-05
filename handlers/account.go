@@ -24,6 +24,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/labstack/echo/v5"
 )
@@ -43,7 +44,7 @@ func (h Handler) GetAccount(c *echo.Context) error {
 		return getAPIError(c, http.StatusUnauthorized, "Unauthorized Token", err)
 	}
 	// only allow admins to look at accounts not their own
-	if account.Type != "admin" && request.Email != nil && account.Email != *request.Email {
+	if account.Type != "admin" && request.Email != nil && !strings.EqualFold(account.Email, *request.Email) {
 		return getAPIError(c, http.StatusUnauthorized, "Unauthorized", nil)
 	}
 	// pull up the account we're giving information about

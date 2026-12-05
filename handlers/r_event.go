@@ -22,6 +22,7 @@ import (
 	"chronokeep/results/types"
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/labstack/echo/v5"
 )
@@ -40,7 +41,7 @@ func (h Handler) RGetEvents(c *echo.Context) error {
 		return getAPIError(c, http.StatusNotFound, "Account Not Found", nil)
 	}
 	// If the user is not an admin and they're requesting events for another account deny them.
-	if account.Type != "admin" && request.Email != nil && account.Email != *request.Email {
+	if account.Type != "admin" && request.Email != nil && !strings.EqualFold(account.Email, *request.Email) {
 		return getAPIError(c, http.StatusUnauthorized, "Unauthorized", errors.New("ownership error"))
 	}
 	// We're either pulling account events for the calling account, or the requesting email
@@ -81,7 +82,7 @@ func (h Handler) RGetEventsWithYears(c *echo.Context) error {
 	if account == nil {
 		return getAPIError(c, http.StatusNotFound, "Account Not Found", nil)
 	}
-	if account.Type != "admin" && request.Email != nil && account.Email != *request.Email {
+	if account.Type != "admin" && request.Email != nil && !strings.EqualFold(account.Email, *request.Email) {
 		return getAPIError(c, http.StatusUnauthorized, "Unauthorized", errors.New("ownership error"))
 	}
 	output := make([]types.EventWithYears, 0)
@@ -147,7 +148,7 @@ func (h Handler) RAddEvent(c *echo.Context) error {
 		return getAPIError(c, http.StatusBadRequest, "Validation Error", err)
 	}
 	// Verify that the user has access to add an event if the email is set.
-	if request.Email != nil && *request.Email != account.Email && account.Type != "admin" {
+	if request.Email != nil && !strings.EqualFold(*request.Email, account.Email) && account.Type != "admin" {
 		return getAPIError(c, http.StatusUnauthorized, "Unauthorized", errors.New("ownership error"))
 	}
 	id := account.Identifier
