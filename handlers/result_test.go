@@ -2628,7 +2628,7 @@ func TestAddResults(t *testing.T) {
 		found := 0
 		for _, res := range uploaded {
 			for _, inner := range results {
-				if res == inner {
+				if res == withEventType(inner) {
 					found++
 				}
 			}
@@ -2666,7 +2666,7 @@ func TestAddResults(t *testing.T) {
 		found := 0
 		for _, res := range uploaded {
 			for _, inner := range results {
-				if res == inner {
+				if res == withEventType(inner) {
 					found++
 				}
 			}
@@ -3268,4 +3268,69 @@ func TestAddResultsSortsDnfAndDnsLast(t *testing.T) {
 			assert.Equal(t, 1000000, res.Seconds, "result %s should sort last", res.Bib)
 		}
 	}
+}
+
+func TestAddResultsKeepsHowEachResultIsScored(t *testing.T) {
+	// POST, /results/add
+	variables, finalize := setupTests(t)
+	defer finalize(t)
+	e := echo.New()
+	h := Handler{}
+	h.Setup()
+	upload := func(eventType string, year string, results []types.Result) []types.Result {
+		t.Helper()
+		event := variables.events["event2"]
+		event.Type = eventType
+		assert.NoError(t, database.UpdateEvent(event))
+		eventYear, err := database.AddEventYear(types.EventYear{
+			EventIdentifier: event.Identifier,
+			Year:            year,
+			DateTime:        time.Date(2024, 04, 05, 11, 0, 0, 0, time.Local),
+			DaysAllowed:     1,
+			RankingType:     "chip",
+		})
+		assert.NoError(t, err)
+		body, err := json.Marshal(types.AddResultsRequest{Slug: event.Slug, Year: year, Results: results})
+		if err != nil {
+			t.Fatalf("Error encoding request body into json object: %v", err)
+		}
+		request := httptest.NewRequest(http.MethodPost, "/results/add", strings.NewReader(string(body)))
+		request.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+		request.Header.Set(echo.HeaderAuthorization, "Bearer "+variables.knownValues["write2"])
+		response := httptest.NewRecorder()
+		if assert.NoError(t, h.AddResults(e.NewContext(request, response))) {
+			assert.Equal(t, http.StatusOK, response.Code)
+		}
+		uploaded, err := database.GetResults(eventYear.Identifier, 0, 0)
+		assert.NoError(t, err)
+		return uploaded
+	}
+	result := func(bib string, distanceType string) types.Result {
+		return types.Result{PersonId: "person-" + bib, Bib: bib, Distance: bib, Seconds: 1500, Location: "Finish",
+			Occurence: 1, Finish: true, DistanceType: distanceType}
+	}
+	typesOf := func(results []types.Result) map[string]string {
+		output := make(map[string]string)
+		for _, res := range results {
+			output[res.Bib] = res.DistanceType
+		}
+		return output
+	}
+
+	// A mixed event says how each result is scored. Anything else isn't a way to score a distance.
+	mixed := upload("mixed", "2030", []types.Result{result("5k", "distance"), result("6hr", "time"), result("odd", "laps")})
+	assert.Equal(t, map[string]string{"5k": "distance", "6hr": "time"}, typesOf(mixed))
+
+	// Older desktop apps don't say, so results take the event's type.
+	timed := upload("time", "2031", []types.Result{result("6hr", "")})
+	assert.Equal(t, map[string]string{"6hr": "time"}, typesOf(timed))
+	// A result without a type in a mixed event can only be distance based.
+	unsaid := upload("mixed", "2032", []types.Result{result("5k", "")})
+	assert.Equal(t, map[string]string{"5k": "distance"}, typesOf(unsaid))
+}
+
+// withEventType Gets a result as it's stored when it was sent without a type: event2 scores by distance.
+func withEventType(res types.Result) types.Result {
+	res.DistanceType = "distance"
+	return res
 }

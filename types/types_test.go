@@ -222,7 +222,7 @@ func TestEventValidate(t *testing.T) {
 	e := valid()
 	assert.NoError(t, e.Validate(v))
 	assert.Equal(t, "test-event-5", e.Slug, "slug should be lower cased")
-	for _, eType := range []string{"distance", "time", "backyardultra"} {
+	for _, eType := range []string{"distance", "time", "backyardultra", "mixed"} {
 		e = valid()
 		e.Type = eType
 		assert.NoError(t, e.Validate(v), eType)
@@ -304,10 +304,23 @@ func TestResultValidate(t *testing.T) {
 		"negative seconds":   func(r *Result) { r.Seconds = -1 },
 		"negative chip":      func(r *Result) { r.ChipSeconds = -1 },
 		"negative occurence": func(r *Result) { r.Occurence = -1 },
+		"unknown scoring":    func(r *Result) { r.DistanceType = "laps" },
 	} {
 		bad := r
 		mod(&bad)
 		assert.Error(t, bad.Validate(v), name)
+	}
+}
+
+func TestResultDistanceType(t *testing.T) {
+	v := validator.New()
+	for _, distanceType := range []string{"", "distance", "time", "backyardultra"} {
+		r := Result{PersonId: "1", Bib: "1", Location: "Finish", DistanceType: distanceType}
+		assert.NoError(t, r.Validate(v), distanceType)
+	}
+	// Events that score every distance the same way give their results that type; anything else is distance based.
+	for eventType, distanceType := range map[string]string{"distance": "distance", "time": "time", "backyardultra": "backyardultra", "mixed": "distance", "unknown": "distance", "": "distance"} {
+		assert.Equal(t, distanceType, DistanceTypeOf(eventType), eventType)
 	}
 }
 

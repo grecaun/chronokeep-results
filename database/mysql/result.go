@@ -51,7 +51,7 @@ func (m *MySQL) getResultsInternal(eventYearID int64, bib *string, rtype ResultT
 				"SELECT bib, first, last, age, gender, age_group, distance, seconds, milliseconds, "+
 					"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 					"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
-					"division_ranking FROM result NATURAL JOIN person "+
+					"division_ranking, distance_type FROM result NATURAL JOIN person "+
 					"WHERE event_year_id=? AND bib=? ORDER BY seconds ASC LIMIT ? OFFSET ?;",
 				eventYearID,
 				bib,
@@ -64,7 +64,7 @@ func (m *MySQL) getResultsInternal(eventYearID int64, bib *string, rtype ResultT
 				"SELECT bib, first, last, age, gender, age_group, distance, seconds, milliseconds, "+
 					"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 					"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
-					"division_ranking FROM result NATURAL JOIN person "+
+					"division_ranking, distance_type FROM result NATURAL JOIN person "+
 					"WHERE event_year_id=? AND bib=? ORDER BY seconds ASC;",
 				eventYearID,
 				bib,
@@ -78,7 +78,7 @@ func (m *MySQL) getResultsInternal(eventYearID int64, bib *string, rtype ResultT
 					"SELECT bib, first, last, age, gender, age_group, distance, seconds, milliseconds, "+
 						"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 						"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
-						"division_ranking FROM result NATURAL JOIN person "+
+						"division_ranking, distance_type FROM result NATURAL JOIN person "+
 						"WHERE finish=TRUE AND event_year_id=? AND distance=? ORDER BY seconds ASC LIMIT ? OFFSET ?;",
 					eventYearID,
 					distance,
@@ -91,7 +91,7 @@ func (m *MySQL) getResultsInternal(eventYearID int64, bib *string, rtype ResultT
 					"SELECT bib, first, last, age, gender, age_group, distance, seconds, milliseconds, "+
 						"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 						"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
-						"division_ranking FROM result NATURAL JOIN person "+
+						"division_ranking, distance_type FROM result NATURAL JOIN person "+
 						"WHERE finish=TRUE AND event_year_id=? AND distance=? ORDER BY seconds ASC;",
 					eventYearID,
 					distance,
@@ -104,7 +104,7 @@ func (m *MySQL) getResultsInternal(eventYearID int64, bib *string, rtype ResultT
 					"SELECT bib, first, last, age, gender, age_group, distance, seconds, milliseconds, "+
 						"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 						"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
-						"division_ranking FROM result NATURAL JOIN person "+
+						"division_ranking, distance_type FROM result NATURAL JOIN person "+
 						"WHERE event_year_id=? AND distance=? ORDER BY seconds ASC LIMIT ? OFFSET ?;",
 					eventYearID,
 					distance,
@@ -117,7 +117,7 @@ func (m *MySQL) getResultsInternal(eventYearID int64, bib *string, rtype ResultT
 					"SELECT bib, first, last, age, gender, age_group, distance, seconds, milliseconds, "+
 						"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 						"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
-						"division_ranking FROM result NATURAL JOIN person "+
+						"division_ranking, distance_type FROM result NATURAL JOIN person "+
 						"WHERE event_year_id=? AND distance=? ORDER BY seconds ASC;",
 					eventYearID,
 					distance,
@@ -130,7 +130,7 @@ func (m *MySQL) getResultsInternal(eventYearID int64, bib *string, rtype ResultT
 					"SELECT bib, first, last, age, gender, age_group, distance, seconds, milliseconds, "+
 						"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 						"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
-						"division_ranking FROM result r NATURAL JOIN person p "+
+						"division_ranking, distance_type FROM result r NATURAL JOIN person p "+
 						"JOIN (SELECT bib AS mx_bib, event_year_id AS mx_event_year_id, MAX(seconds) as mx_seconds "+
 						"FROM result NATURAL JOIN person GROUP BY bib, event_year_id, segment) b "+
 						"ON b.mx_bib=p.bib AND b.mx_event_year_id=p.event_year_id "+
@@ -147,7 +147,7 @@ func (m *MySQL) getResultsInternal(eventYearID int64, bib *string, rtype ResultT
 					"SELECT bib, first, last, age, gender, age_group, distance, seconds, milliseconds, "+
 						"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 						"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
-						"division_ranking FROM result r NATURAL JOIN person p "+
+						"division_ranking, distance_type FROM result r NATURAL JOIN person p "+
 						"JOIN (SELECT bib AS mx_bib, event_year_id AS mx_event_year_id, MAX(seconds) as mx_seconds "+
 						"FROM result NATURAL JOIN person GROUP BY bib, event_year_id, segment) b "+
 						"ON b.mx_bib=p.bib AND b.mx_event_year_id=p.event_year_id "+
@@ -165,7 +165,7 @@ func (m *MySQL) getResultsInternal(eventYearID int64, bib *string, rtype ResultT
 				"SELECT bib, first, last, age, gender, age_group, distance, seconds, milliseconds, "+
 					"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 					"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
-					"division_ranking FROM result NATURAL JOIN person "+
+					"division_ranking, distance_type FROM result NATURAL JOIN person "+
 					"WHERE event_year_id=? ORDER BY seconds ASC LIMIT ? OFFSET ?;",
 				eventYearID,
 				limit,
@@ -177,7 +177,7 @@ func (m *MySQL) getResultsInternal(eventYearID int64, bib *string, rtype ResultT
 				"SELECT bib, first, last, age, gender, age_group, distance, seconds, milliseconds, "+
 					"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 					"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
-					"division_ranking FROM result NATURAL JOIN person "+
+					"division_ranking, distance_type FROM result NATURAL JOIN person "+
 					"WHERE event_year_id=? ORDER BY seconds ASC;",
 				eventYearID,
 			)
@@ -189,7 +189,7 @@ func (m *MySQL) getResultsInternal(eventYearID int64, bib *string, rtype ResultT
 				"SELECT bib, first, last, age, gender, age_group, distance, seconds, milliseconds, "+
 					"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 					"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
-					"division_ranking FROM result NATURAL JOIN person "+
+					"division_ranking, distance_type FROM result NATURAL JOIN person "+
 					"WHERE finish=TRUE AND event_year_id=? ORDER BY seconds ASC LIMIT ? OFFSET ?;",
 				eventYearID,
 				limit,
@@ -201,7 +201,7 @@ func (m *MySQL) getResultsInternal(eventYearID int64, bib *string, rtype ResultT
 				"SELECT bib, first, last, age, gender, age_group, distance, seconds, milliseconds, "+
 					"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 					"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
-					"division_ranking FROM result NATURAL JOIN person "+
+					"division_ranking, distance_type FROM result NATURAL JOIN person "+
 					"WHERE finish=TRUE AND event_year_id=? ORDER BY seconds ASC;",
 				eventYearID,
 			)
@@ -213,7 +213,7 @@ func (m *MySQL) getResultsInternal(eventYearID int64, bib *string, rtype ResultT
 				"SELECT bib, first, last, age, gender, age_group, distance, seconds, milliseconds, "+
 					"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 					"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
-					"division_ranking FROM result r NATURAL JOIN person p "+
+					"division_ranking, distance_type FROM result r NATURAL JOIN person p "+
 					"JOIN (SELECT bib AS mx_bib, event_year_id AS mx_event_year_id, MAX(seconds) as mx_seconds "+
 					"FROM result NATURAL JOIN person GROUP BY bib, event_year_id, segment) b "+
 					"ON b.mx_bib=p.bib AND b.mx_event_year_id=p.event_year_id "+
@@ -229,7 +229,7 @@ func (m *MySQL) getResultsInternal(eventYearID int64, bib *string, rtype ResultT
 				"SELECT bib, first, last, age, gender, age_group, distance, seconds, milliseconds, "+
 					"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 					"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
-					"division_ranking FROM result r NATURAL JOIN person p "+
+					"division_ranking, distance_type FROM result r NATURAL JOIN person p "+
 					"JOIN (SELECT bib AS mx_bib, event_year_id AS mx_event_year_id, MAX(seconds) as mx_seconds "+
 					"FROM result NATURAL JOIN person GROUP BY bib, event_year_id, segment) b "+
 					"ON b.mx_bib=p.bib AND b.mx_event_year_id=p.event_year_id "+
@@ -272,6 +272,7 @@ func (m *MySQL) getResultsInternal(eventYearID int64, bib *string, rtype ResultT
 			&result.LocalTime,
 			&result.Division,
 			&result.DivisionRanking,
+			&result.DistanceType,
 		)
 		result.Anonymous = anonymous != 0
 		if err != nil {
@@ -510,9 +511,10 @@ func (m *MySQL) AddResults(eventYearID int64, results []types.Result) ([]types.R
 			"finish, "+
 			"result_type, "+
 			"local_time, "+
-			"division_ranking"+
+			"division_ranking, "+
+			"distance_type"+
 			") "+
-			" VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "+
+			" VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "+
 			"ON DUPLICATE KEY UPDATE "+
 			"seconds=VALUES(seconds), "+
 			"milliseconds=VALUES(milliseconds), "+
@@ -525,7 +527,8 @@ func (m *MySQL) AddResults(eventYearID int64, results []types.Result) ([]types.R
 			"finish=VALUES(finish), "+
 			"result_type=VALUES(result_type), "+
 			"local_time=VALUES(local_time), "+
-			"division_ranking=VALUES(division_ranking)"+
+			"division_ranking=VALUES(division_ranking), "+
+			"distance_type=VALUES(distance_type)"+
 			";",
 	)
 	if err != nil {
@@ -603,6 +606,7 @@ func (m *MySQL) AddResults(eventYearID int64, results []types.Result) ([]types.R
 			result.Type,
 			result.LocalTime,
 			result.DivisionRanking,
+			result.DistanceType,
 		)
 		if err != nil {
 			tx.Rollback()

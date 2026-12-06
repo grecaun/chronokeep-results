@@ -49,6 +49,9 @@ type Result struct {
 	LocalTime        string `json:"local_time"`
 	Division         string `json:"division"`
 	DivisionRanking  int    `json:"division_ranking"`
+	// How the distance is scored: distance, time or backyardultra. Older desktop apps don't send it, so it's
+	// filled in from the event's type.
+	DistanceType string `json:"distance_type" validate:"omitempty,oneof=distance time backyardultra"`
 }
 
 type ResultVers1 struct {
@@ -127,7 +130,8 @@ func (one *Result) Equals(two *Result) bool {
 		one.Anonymous == two.Anonymous &&
 		one.PersonId == two.PersonId &&
 		one.Division == two.Division &&
-		one.DivisionRanking == two.DivisionRanking
+		one.DivisionRanking == two.DivisionRanking &&
+		one.DistanceType == two.DistanceType
 }
 
 func (one *Result) SamePerson(two *Result) bool {
@@ -149,3 +153,12 @@ func (r *Result) AnonyInt() int {
 	return 0
 }
 
+// DistanceTypeOf Gets how results are scored in an event that scores every distance the same way. A mixed event
+// scores each distance its own way, so a result from it without a type is taken as distance based.
+func DistanceTypeOf(eventType string) string {
+	switch eventType {
+	case "time", "backyardultra":
+		return eventType
+	}
+	return "distance"
+}

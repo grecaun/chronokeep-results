@@ -293,6 +293,7 @@ func (s *SQLite) createTables() error {
 				"result_type INT DEFAULT 0, " +
 				"local_time VARCHAR(100) NOT NULL DEFAULT '', " +
 				"division_ranking INT NOT NULL DEFAULT -1, " +
+				"distance_type VARCHAR NOT NULL DEFAULT '', " +
 				"result_created_at DATETIME DEFAULT CURRENT_TIMESTAMP, " +
 				"result_updated_at DATETIME DEFAULT CURRENT_TIMESTAMP," +
 				"CONSTRAINT one_occurrence_res UNIQUE (person_id, location, occurence)," +
@@ -1104,6 +1105,29 @@ func (s *SQLite) updateTables(oldVersion, newVersion int) error {
 		if err != nil {
 			tx.Rollback()
 			return fmt.Errorf("error updating from version %d to %d in query %s: %v", oldVersion, newVersion, "AddParticipantCheckedIn", err)
+		}
+	}
+	if oldVersion < 26 && newVersion >= 26 {
+		log.Info("Updating to database version 26.")
+		// Results say how their distance is scored. Every event so far scores all of its distances the same
+		// way, so each result takes its event's type.
+		for _, step := range []struct{ name, query string }{
+			{name: "AddResultDistanceType", query: "ALTER TABLE result ADD COLUMN distance_type VARCHAR NOT NULL DEFAULT '';"},
+			{
+				name: "SetResultDistanceType",
+				query: "UPDATE result SET distance_type=CASE (" +
+					"SELECT e.event_type FROM person p " +
+					"JOIN event_year y ON y.event_year_id=p.event_year_id " +
+					"JOIN event e ON e.event_id=y.event_id " +
+					"WHERE p.person_id=result.person_id) " +
+					"WHEN 'time' THEN 'time' WHEN 'backyardultra' THEN 'backyardultra' ELSE 'distance' END;",
+			},
+		} {
+			_, err := tx.ExecContext(ctx, step.query)
+			if err != nil {
+				tx.Rollback()
+				return fmt.Errorf("error updating from version %d to %d in query %s: %v", oldVersion, newVersion, step.name, err)
+			}
 		}
 	}
 	_, err = tx.ExecContext(

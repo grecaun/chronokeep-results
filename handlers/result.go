@@ -448,6 +448,12 @@ func (h Handler) AddResults(c *echo.Context) error {
 	if mult.Event.AccountIdentifier != mkey.Account.Identifier {
 		return getAPIError(c, http.StatusUnauthorized, "Ownership Error", nil)
 	}
+	// Desktop apps before 1.10 don't say how each result is scored, so it's how their event is scored.
+	for i := range resToAdd {
+		if resToAdd[i].DistanceType == "" {
+			resToAdd[i].DistanceType = types.DistanceTypeOf(mult.Event.Type)
+		}
+	}
 	results, err := database.AddResults(mult.EventYear.Identifier, resToAdd)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Adding Results", err)

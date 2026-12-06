@@ -53,7 +53,7 @@ func (p *Postgres) getResultsInternal(eventYearID int64, bib *string, rtype Resu
 				"SELECT bib, first, last, age, gender, age_group, distance, seconds, milliseconds, "+
 					"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 					"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
-					"division_ranking FROM result NATURAL JOIN person "+
+					"division_ranking, distance_type FROM result NATURAL JOIN person "+
 					"WHERE event_year_id=$1 AND bib=$2 ORDER BY seconds ASC LIMIT $3 OFFSET $4;",
 				eventYearID,
 				bib,
@@ -66,7 +66,7 @@ func (p *Postgres) getResultsInternal(eventYearID int64, bib *string, rtype Resu
 				"SELECT bib, first, last, age, gender, age_group, distance, seconds, milliseconds, "+
 					"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 					"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
-					"division_ranking FROM result NATURAL JOIN person "+
+					"division_ranking, distance_type FROM result NATURAL JOIN person "+
 					"WHERE event_year_id=$1 AND bib=$2 ORDER BY seconds ASC;",
 				eventYearID,
 				bib,
@@ -80,7 +80,7 @@ func (p *Postgres) getResultsInternal(eventYearID int64, bib *string, rtype Resu
 					"SELECT bib, first, last, age, gender, age_group, distance, seconds, milliseconds, "+
 						"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 						"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
-						"division_ranking FROM result NATURAL JOIN person WHERE "+
+						"division_ranking, distance_type FROM result NATURAL JOIN person WHERE "+
 						"finish=TRUE AND event_year_id=$1 AND distance=$2 ORDER BY seconds ASC LIMIT $3 OFFSET $4;",
 					eventYearID,
 					distance,
@@ -93,7 +93,7 @@ func (p *Postgres) getResultsInternal(eventYearID int64, bib *string, rtype Resu
 					"SELECT bib, first, last, age, gender, age_group, distance, seconds, milliseconds, "+
 						"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 						"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
-						"division_ranking FROM result NATURAL JOIN person WHERE "+
+						"division_ranking, distance_type FROM result NATURAL JOIN person WHERE "+
 						"finish=TRUE AND event_year_id=$1 AND distance=$2 ORDER BY seconds ASC;",
 					eventYearID,
 					distance,
@@ -106,7 +106,7 @@ func (p *Postgres) getResultsInternal(eventYearID int64, bib *string, rtype Resu
 					"SELECT bib, first, last, age, gender, age_group, distance, seconds, milliseconds, "+
 						"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 						"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
-						"division_ranking FROM result NATURAL JOIN person WHERE "+
+						"division_ranking, distance_type FROM result NATURAL JOIN person WHERE "+
 						"event_year_id=$1 AND distance=$2 ORDER BY seconds ASC LIMIT $3 OFFSET $4;",
 					eventYearID,
 					distance,
@@ -119,7 +119,7 @@ func (p *Postgres) getResultsInternal(eventYearID int64, bib *string, rtype Resu
 					"SELECT bib, first, last, age, gender, age_group, distance, seconds, milliseconds, "+
 						"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 						"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
-						"division_ranking FROM result NATURAL JOIN person WHERE "+
+						"division_ranking, distance_type FROM result NATURAL JOIN person WHERE "+
 						"event_year_id=$1 AND distance=$2 ORDER BY seconds ASC;",
 					eventYearID,
 					distance,
@@ -132,7 +132,7 @@ func (p *Postgres) getResultsInternal(eventYearID int64, bib *string, rtype Resu
 					"SELECT bib, first, last, age, gender, age_group, distance, seconds, milliseconds, "+
 						"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 						"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
-						"division_ranking FROM result r NATURAL JOIN person p "+
+						"division_ranking, distance_type FROM result r NATURAL JOIN person p "+
 						"JOIN (SELECT bib AS mx_bib, event_year_id AS mx_event_year_id, MAX(seconds) as mx_seconds "+
 						"FROM result NATURAL JOIN person GROUP BY bib, event_year_id, segment) b "+
 						"ON b.mx_bib=p.bib AND b.mx_event_year_id=p.event_year_id "+
@@ -149,7 +149,7 @@ func (p *Postgres) getResultsInternal(eventYearID int64, bib *string, rtype Resu
 					"SELECT bib, first, last, age, gender, age_group, distance, seconds, milliseconds, "+
 						"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 						"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
-						"division_ranking FROM result r NATURAL JOIN person p "+
+						"division_ranking, distance_type FROM result r NATURAL JOIN person p "+
 						"JOIN (SELECT bib AS mx_bib, event_year_id AS mx_event_year_id, MAX(seconds) as mx_seconds "+
 						"FROM result NATURAL JOIN person GROUP BY bib, event_year_id, segment) b "+
 						"ON b.mx_bib=p.bib AND b.mx_event_year_id=p.event_year_id "+
@@ -167,7 +167,7 @@ func (p *Postgres) getResultsInternal(eventYearID int64, bib *string, rtype Resu
 				"SELECT bib, first, last, age, gender, age_group, distance, seconds, milliseconds, "+
 					"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 					"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
-					"division_ranking FROM result NATURAL JOIN person "+
+					"division_ranking, distance_type FROM result NATURAL JOIN person "+
 					"WHERE event_year_id=$1 ORDER BY seconds ASC LIMIT $2 OFFSET $3;",
 				eventYearID,
 				limit,
@@ -179,7 +179,7 @@ func (p *Postgres) getResultsInternal(eventYearID int64, bib *string, rtype Resu
 				"SELECT bib, first, last, age, gender, age_group, distance, seconds, milliseconds, "+
 					"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 					"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
-					"division_ranking FROM result NATURAL JOIN person "+
+					"division_ranking, distance_type FROM result NATURAL JOIN person "+
 					"WHERE event_year_id=$1 ORDER BY seconds ASC;",
 				eventYearID,
 			)
@@ -191,7 +191,7 @@ func (p *Postgres) getResultsInternal(eventYearID int64, bib *string, rtype Resu
 				"SELECT bib, first, last, age, gender, age_group, distance, seconds, milliseconds, "+
 					"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 					"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
-					"division_ranking FROM result NATURAL JOIN person "+
+					"division_ranking, distance_type FROM result NATURAL JOIN person "+
 					"WHERE finish=TRUE AND event_year_id=$1 ORDER BY seconds ASC LIMIT $2 OFFSET $3;",
 				eventYearID,
 				limit,
@@ -203,7 +203,7 @@ func (p *Postgres) getResultsInternal(eventYearID int64, bib *string, rtype Resu
 				"SELECT bib, first, last, age, gender, age_group, distance, seconds, milliseconds, "+
 					"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 					"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
-					"division_ranking FROM result NATURAL JOIN person "+
+					"division_ranking, distance_type FROM result NATURAL JOIN person "+
 					"WHERE finish=TRUE AND event_year_id=$1 ORDER BY seconds ASC;",
 				eventYearID,
 			)
@@ -215,7 +215,7 @@ func (p *Postgres) getResultsInternal(eventYearID int64, bib *string, rtype Resu
 				"SELECT bib, first, last, age, gender, age_group, distance, seconds, milliseconds, "+
 					"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 					"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
-					"division_ranking FROM result r NATURAL JOIN person p "+
+					"division_ranking, distance_type FROM result r NATURAL JOIN person p "+
 					"JOIN (SELECT bib AS mx_bib, event_year_id AS mx_event_year_id, MAX(seconds) as mx_seconds "+
 					"FROM result NATURAL JOIN person GROUP BY bib, event_year_id, segment) b "+
 					"ON b.mx_bib=p.bib AND b.mx_event_year_id=p.event_year_id "+
@@ -231,7 +231,7 @@ func (p *Postgres) getResultsInternal(eventYearID int64, bib *string, rtype Resu
 				"SELECT bib, first, last, age, gender, age_group, distance, seconds, milliseconds, "+
 					"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 					"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
-					"division_ranking FROM result r NATURAL JOIN person p "+
+					"division_ranking, distance_type FROM result r NATURAL JOIN person p "+
 					"JOIN (SELECT bib AS mx_bib, event_year_id AS mx_event_year_id, MAX(seconds) as mx_seconds "+
 					"FROM result NATURAL JOIN person GROUP BY bib, event_year_id, segment) b "+
 					"ON b.mx_bib=p.bib AND b.mx_event_year_id=p.event_year_id "+
@@ -274,6 +274,7 @@ func (p *Postgres) getResultsInternal(eventYearID int64, bib *string, rtype Resu
 			&result.LocalTime,
 			&result.Division,
 			&result.DivisionRanking,
+			&result.DistanceType,
 		)
 		result.Anonymous = anonymous != 0
 		if err != nil {
@@ -504,9 +505,10 @@ func (p *Postgres) AddResults(eventYearID int64, results []types.Result) ([]type
 				"finish, "+
 				"result_type, "+
 				"local_time, "+
-				"division_ranking"+
+				"division_ranking, "+
+				"distance_type"+
 				") "+
-				" VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) "+
+				" VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) "+
 				"ON CONFLICT (person_id, location, occurence) DO UPDATE SET "+
 				"seconds=$2, "+
 				"milliseconds=$3, "+
@@ -519,7 +521,8 @@ func (p *Postgres) AddResults(eventYearID int64, results []types.Result) ([]type
 				"finish=$12, "+
 				"result_type=$13, "+
 				"local_time=$14, "+
-				"division_ranking=$15"+
+				"division_ranking=$15, "+
+				"distance_type=$16"+
 				";",
 			id,
 			result.Seconds,
@@ -536,6 +539,7 @@ func (p *Postgres) AddResults(eventYearID int64, results []types.Result) ([]type
 			result.Type,
 			result.LocalTime,
 			result.DivisionRanking,
+			result.DistanceType,
 		)
 		if err != nil {
 			tx.Rollback(ctx)
