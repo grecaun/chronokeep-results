@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/labstack/echo/v5"
 	"github.com/stretchr/testify/assert"
@@ -740,4 +741,18 @@ func TestRManyParticipantsBibTaken(t *testing.T) {
 	assert.Equal(t, "5", getParticipant(t, "6").Bib)
 	assert.True(t, getParticipant(t, "6-bib-4242").Duplicate)
 	assert.Equal(t, before+4, countParticipants(t))
+}
+
+func TestNewAlternateIdFitsTheParticipantTable(t *testing.T) {
+	// The id is readable when the name is short.
+	assert.Equal(t, "newAnnRunner123", newAlternateId("Ann", "Runner", "123"))
+	// Long names are cut short, keeping the part that makes the id unique.
+	first := strings.Repeat("María", 12)
+	last := strings.Repeat("Hernández-", 6)
+	id := newAlternateId(first, last, "1733500000000000000-12")
+	assert.LessOrEqual(t, len(id), maxAlternateIdLength)
+	assert.True(t, strings.HasPrefix(id, "newMaría"))
+	assert.True(t, strings.HasSuffix(id, "1733500000000000000-12"))
+	// Cutting a name never splits a letter in two.
+	assert.True(t, utf8.ValidString(id))
 }

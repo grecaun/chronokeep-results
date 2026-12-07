@@ -42,6 +42,18 @@ func copyAlternateId(alternateId string, bib string) string {
 	return output
 }
 
+// newAlternateId makes an id for someone added without one. The name keeps it readable and the suffix keeps it
+// unique, so the name is cut short when the two together are longer than the participant table allows.
+func newAlternateId(first string, last string, suffix string) string {
+	name := []rune(first + last)
+	if room := maxAlternateIdLength - len("new") - len(suffix); len(string(name)) > room {
+		for len(string(name)) > room {
+			name = name[:len(name)-1]
+		}
+	}
+	return "new" + string(name) + suffix
+}
+
 // sameBib compares bibs ignoring case and spaces. An empty bib is never the same as another.
 func sameBib(one string, two string) bool {
 	one = strings.TrimSpace(one)
@@ -247,7 +259,7 @@ func (h Handler) RAddParticipant(c *echo.Context) error {
 	// create a unique alternate id if none is set, two people with the same name
 	// would otherwise overwrite each other
 	if len(partToAdd[0].AlternateId) < 1 {
-		partToAdd[0].AlternateId = fmt.Sprintf("new%s%s%d", partToAdd[0].First, partToAdd[0].Last, time.Now().UnixNano())
+		partToAdd[0].AlternateId = newAlternateId(partToAdd[0].First, partToAdd[0].Last, fmt.Sprintf("%d", time.Now().UnixNano()))
 	}
 	partToAdd[0].UpdatedAt = time.Now().UTC().Unix()
 	// mark the entry if someone else has the bib, or save a second entry for a new bib
@@ -503,7 +515,7 @@ func (h Handler) RAddManyParticipants(c *echo.Context) error {
 			// two people with the same name would otherwise overwrite each other, and the index
 			// keeps two added in the same instant apart
 			if len(part.AlternateId) < 1 || part.AlternateId == "-1" || part.AlternateId == "0" {
-				part.AlternateId = fmt.Sprintf("new%s%s%d-%d", part.First, part.Last, time.Now().UnixNano(), len(partsToAdd))
+				part.AlternateId = newAlternateId(part.First, part.Last, fmt.Sprintf("%d-%d", time.Now().UnixNano(), len(partsToAdd)))
 			}
 			part.UpdatedAt = updatedAt
 			partsToAdd = append(partsToAdd, part)
