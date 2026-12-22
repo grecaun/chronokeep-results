@@ -16,7 +16,7 @@ The account routes use an access token from the Chronokeep accounts API instead 
 | Live results | `GET /results/stream` (server-sent events) |
 | Events and years | `/event`, `/event/all`, `/event/my`, `/event-year`, `/event-year/event`, and `add`, `update`, `delete` for each |
 | Participants | `/participants`, `/participants/add`, `/participants/delete` |
-| Distances, segments, bib chips | `/distances`, `/segments`, `/bibchips`, and `add`, `delete` for each |
+| Courses, distances, segments, bib chips | `/courses`, `/distances`, `/segments`, `/bibchips`, and `add`, `delete` for each |
 | SMS | `/sms`, `/sms/add`, `/sms/remove`, `/twilio`, `/blocked/phones/...`, `/blocked/emails/...` |
 | Registration | `/r/event`, `/r/event-year`, `/r/participants` and their `add`, `update`, `delete` routes, and `/r/event/years` for every event with all its years |
 | Accounts and keys | `/account`, `/account/all`, `/account/link`, `/account/link/add`, `/account/links`, `/account/unlink`, `/key/...` |
@@ -54,6 +54,17 @@ participant, so Chronokeep desktop can see which entries to sort out.
 `POST /participants/add`, which Chronokeep desktop uploads to, doesn't do any of this: desktop's
 list is the one that counts. Adding someone who's already there through it updates them but keeps
 their bib, and clears `duplicate_bib`.
+
+### Courses
+
+`POST /courses/add` saves all of an event year's `distances`, `segments` and `courses` (each distance's
+route, as a GPX file) in place of everything that was there, so one that's renamed or taken out in
+Chronokeep desktop doesn't stay behind. If any of them isn't valid, it answers 400 and nothing is
+changed. `POST /courses` gives all three, and `DELETE /courses/delete` removes all three.
+
+The `/distances` and `/segments` routes are for older versions of Chronokeep desktop, and only add to
+or update what's there. Distances have `distance_value` and `distance_unit` once they've been sent to
+`/courses/add`, which doesn't need them to have a `certification`. Added in database version 27.
 
 ### Check-in
 

@@ -142,6 +142,7 @@ func (p *Postgres) dropTables() error {
 	_, err = db.Exec(
 		ctx,
 		"DROP TABLE "+
+			"courses, "+
 			"distances, "+
 			"sms_subscriptions, "+
 			"linked_accounts, "+
@@ -423,9 +424,24 @@ func (p *Postgres) createTables() error {
 				"event_year_id BIGINT NOT NULL, " +
 				"distance_name VARCHAR NOT NULL, " +
 				"certification VARCHAR NOT NULL, " +
+				"distance_value DOUBLE PRECISION NOT NULL DEFAULT 0, " +
+				"distance_unit VARCHAR(12) NOT NULL DEFAULT '', " +
 				"CONSTRAINT unique_distance UNIQUE (event_year_id, distance_name), " +
 				"FOREIGN KEY (event_year_id) REFERENCES event_year(event_year_id), " +
 				"PRIMARY KEY (distance_id)" +
+				");",
+		},
+		// COURSES TABLE
+		{
+			name: "CreateCoursesTable",
+			query: "CREATE TABLE IF NOT EXISTS courses(" +
+				"course_id BIGSERIAL NOT NULL, " +
+				"event_year_id BIGINT NOT NULL, " +
+				"distance_name VARCHAR NOT NULL, " +
+				"gpx TEXT NOT NULL, " +
+				"CONSTRAINT unique_course UNIQUE (event_year_id, distance_name), " +
+				"FOREIGN KEY (event_year_id) REFERENCES event_year(event_year_id), " +
+				"PRIMARY KEY (course_id)" +
 				");",
 		},
 		// LINKED ACCOUNTS TABLE
@@ -1241,6 +1257,31 @@ func (p *Postgres) updateTables(oldVersion, newVersion int) error {
 					"JOIN event e ON e.event_id=y.event_id " +
 					"WHERE p.person_id=result.person_id) " +
 					"WHEN 'time' THEN 'time' WHEN 'backyardultra' THEN 'backyardultra' ELSE 'distance' END;",
+			},
+		} {
+			_, err := tx.Exec(ctx, step.query)
+			if err != nil {
+				tx.Rollback(ctx)
+				return fmt.Errorf("error updating from version %d to %d in query %s: %v", oldVersion, newVersion, step.name, err)
+			}
+		}
+	}
+	if oldVersion < 27 && newVersion >= 27 {
+		log.Info("Updating to database version 27.")
+		for _, step := range []struct{ name, query string }{
+			{name: "AddDistanceValue", query: "ALTER TABLE distances ADD COLUMN distance_value DOUBLE PRECISION NOT NULL DEFAULT 0;"},
+			{name: "AddDistanceUnit", query: "ALTER TABLE distances ADD COLUMN distance_unit VARCHAR(12) NOT NULL DEFAULT '';"},
+			{
+				name: "CreateCoursesTable",
+				query: "CREATE TABLE IF NOT EXISTS courses(" +
+					"course_id BIGSERIAL NOT NULL, " +
+					"event_year_id BIGINT NOT NULL, " +
+					"distance_name VARCHAR NOT NULL, " +
+					"gpx TEXT NOT NULL, " +
+					"CONSTRAINT unique_course UNIQUE (event_year_id, distance_name), " +
+					"FOREIGN KEY (event_year_id) REFERENCES event_year(event_year_id), " +
+					"PRIMARY KEY (course_id)" +
+					");",
 			},
 		} {
 			_, err := tx.Exec(ctx, step.query)

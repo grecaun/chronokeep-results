@@ -1,0 +1,211 @@
+/*
+Chronokeep Results - Race Results API
+Copyright (C) 2026 James Sentinella
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package postgres
+
+import (
+	"chronokeep/results/types"
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// ReplaceCourses saves an event year's distances, segments, and courses in place of all the ones it has.
+// Nothing's changed if any of them can't be saved.
+func (p *Postgres) ReplaceCourses(eventYearID int64, distances []types.Distance, segments []types.Segment, courses []types.Course) error {
+	db, err := p.GetDB()
+	if err != nil {
+		return err
+	}
+	// this saves everything at once, so it gets longer than most
+	ctx, cancelfunc := context.WithTimeout(context.Background(), time.Second*15)
+	defer cancelfunc()
+	tx, err := db.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("unable to start transaction: %v", err)
+	}
+	// does nothing once the transaction is committed; otherwise frees its connection
+	defer tx.Rollback(ctx)
+	_, err = deleteCourses(ctx, tx, eventYearID)
+	if err != nil {
+		return err
+	}
+	for _, dist := range distances {
+		_, err = tx.Exec(
+			ctx,
+			"INSERT INTO distances("+
+				"event_year_id, "+
+				"distance_name, "+
+				"certification, "+
+				"distance_value, "+
+				"distance_unit"+
+				") VALUES ($1,$2,$3,$4,$5) "+
+				"ON CONFLICT (event_year_id, distance_name) DO UPDATE SET "+
+				"certification=$3, "+
+				"distance_value=$4, "+
+				"distance_unit=$5"+
+				";",
+			eventYearID,
+			dist.Name,
+			dist.Certification,
+			dist.DistanceValue,
+			dist.DistanceUnit,
+		)
+		if err != nil {
+			return fmt.Errorf("error adding distance to database: %v", err)
+		}
+	}
+	for _, seg := range segments {
+		_, err = tx.Exec(
+			ctx,
+			"INSERT INTO segments("+
+				"event_year_id, "+
+				"location_name, "+
+				"distance_name, "+
+				"segment_name, "+
+				"segment_distance, "+
+				"segment_distance_unit, "+
+				"segment_gps, "+
+				"segment_map_link"+
+				") VALUES ($1,$2,$3,$4,$5,$6,$7,$8) "+
+				"ON CONFLICT (event_year_id, distance_name, segment_name) DO UPDATE SET "+
+				"location_name=$2, "+
+				"segment_distance=$5, "+
+				"segment_distance_unit=$6, "+
+				"segment_gps=$7, "+
+				"segment_map_link=$8"+
+				";",
+			eventYearID,
+			seg.Location,
+			seg.DistanceName,
+			seg.Name,
+			seg.DistanceValue,
+			seg.DistanceUnit,
+			seg.GPS,
+			seg.MapLink,
+		)
+		if err != nil {
+			return fmt.Errorf("error adding segment to database: %v", err)
+		}
+	}
+	for _, course := range courses {
+		_, err = tx.Exec(
+			ctx,
+			"INSERT INTO courses("+
+				"event_year_id, "+
+				"distance_name, "+
+				"gpx"+
+				") VALUES ($1,$2,$3) "+
+				"ON CONFLICT (event_year_id, distance_name) DO UPDATE SET "+
+				"gpx=$3"+
+				";",
+			eventYearID,
+			course.DistanceName,
+			course.GPX,
+		)
+		if err != nil {
+			return fmt.Errorf("error adding course to database: %v", err)
+		}
+	}
+	err = tx.Commit(ctx)
+	if err != nil {
+		return fmt.Errorf("error committing transaction: %v", err)
+	}
+	return nil
+}
+
+func (p *Postgres) GetCourses(eventYearID int64) ([]types.Course, error) {
+	db, err := p.GetDB()
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancelfunc := context.WithTimeout(context.Background(), time.Second*5)
+	defer cancelfunc()
+	res, err := db.Query(
+		ctx,
+		"SELECT course_id, distance_name, gpx "+
+			"FROM courses WHERE event_year_id=$1;",
+		eventYearID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("error retrieving courses: %v", err)
+	}
+	defer res.Close()
+	output := make([]types.Course, 0)
+	for res.Next() {
+		var course types.Course
+		err := res.Scan(
+			&course.Identifier,
+			&course.DistanceName,
+			&course.GPX,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("error getting course: %v", err)
+		}
+		output = append(output, course)
+	}
+	// a read that was cut short looks like it's done
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading courses: %v", err)
+	}
+	return output, nil
+}
+
+// DeleteCourses removes an event year's distances, segments, and courses, and gives how many there were.
+func (p *Postgres) DeleteCourses(eventYearID int64) (int64, error) {
+	db, err := p.GetDB()
+	if err != nil {
+		return 0, err
+	}
+	ctx, cancelfunc := context.WithTimeout(context.Background(), time.Second*5)
+	defer cancelfunc()
+	tx, err := db.Begin(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("error starting transaction: %v", err)
+	}
+	// does nothing once the transaction is committed; otherwise frees its connection
+	defer tx.Rollback(ctx)
+	count, err := deleteCourses(ctx, tx, eventYearID)
+	if err != nil {
+		return 0, err
+	}
+	err = tx.Commit(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("error committing transaction: %v", err)
+	}
+	return count, nil
+}
+
+// deleteCourses removes an event year's distances, segments, and courses as part of a transaction.
+func deleteCourses(ctx context.Context, tx pgx.Tx, eventYearID int64) (int64, error) {
+	var count int64 = 0
+	for _, table := range []string{"courses", "segments", "distances"} {
+		res, err := tx.Exec(
+			ctx,
+			"DELETE FROM "+table+" WHERE event_year_id=$1;",
+			eventYearID,
+		)
+		if err != nil {
+			return 0, fmt.Errorf("error deleting %s: %v", table, err)
+		}
+		count += res.RowsAffected()
+	}
+	return count, nil
+}

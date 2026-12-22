@@ -20,20 +20,29 @@ package types
 
 import "github.com/go-playground/validator/v10"
 
-// Event is a structure holding the information regarding an event that can span
-// multiple years
+// Distance is one of an event year's distances. Its length is only known when it was uploaded with
+// the courses.
 type Distance struct {
-	Identifier    int64  `json:"-"`
-	Name          string `json:"name" validate:"required"`
-	Certification string `json:"certification" validate:"required"`
+	Identifier    int64   `json:"-"`
+	Name          string  `json:"name" validate:"required"`
+	Certification string  `json:"certification" validate:"required"`
+	DistanceValue float64 `json:"distance_value" validate:"gte=0"`
+	DistanceUnit  string  `json:"distance_unit" validate:"max=12"`
 }
 
 func (d *Distance) Validate(validate *validator.Validate) error {
 	return validate.Struct(d)
 }
 
+// ValidateForCourse checks a distance that's uploaded with the courses. Those don't need a certification.
+func (d *Distance) ValidateForCourse(validate *validator.Validate) error {
+	return validate.StructExcept(d, "Certification")
+}
+
 func (d Distance) Equals(other Distance) bool {
 	return d.Name == other.Name &&
-		d.Certification == other.Certification
+		d.Certification == other.Certification &&
+		d.DistanceValue == other.DistanceValue &&
+		d.DistanceUnit == other.DistanceUnit
 }
 

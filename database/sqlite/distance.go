@@ -88,7 +88,7 @@ func (s *SQLite) GetDistance(eventYearID int64, dist_name string) (*types.Distan
 	defer cancelfunc()
 	res, err := db.QueryContext(
 		ctx,
-		"SELECT distance_id, distance_name, certification "+
+		"SELECT distance_id, distance_name, certification, distance_value, distance_unit "+
 			"FROM distances WHERE event_year_id=$1 AND distance_name=$2;",
 		eventYearID,
 		dist_name,
@@ -103,6 +103,8 @@ func (s *SQLite) GetDistance(eventYearID int64, dist_name string) (*types.Distan
 			&dist.Identifier,
 			&dist.Name,
 			&dist.Certification,
+			&dist.DistanceValue,
+			&dist.DistanceUnit,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("error getting distance: %v", err)
@@ -121,7 +123,7 @@ func (s *SQLite) GetDistances(eventYearID int64) ([]types.Distance, error) {
 	defer cancelfunc()
 	res, err := db.QueryContext(
 		ctx,
-		"SELECT distance_id, distance_name, certification "+
+		"SELECT distance_id, distance_name, certification, distance_value, distance_unit "+
 			"FROM distances WHERE event_year_id=$1;",
 		eventYearID,
 	)
@@ -136,6 +138,8 @@ func (s *SQLite) GetDistances(eventYearID int64) ([]types.Distance, error) {
 			&dist.Identifier,
 			&dist.Name,
 			&dist.Certification,
+			&dist.DistanceValue,
+			&dist.DistanceUnit,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("error getting distance: %v", err)

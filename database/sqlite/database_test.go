@@ -573,6 +573,17 @@ func TestUpgrade(t *testing.T) {
 	if version != 20 {
 		t.Fatalf("Version set to '%v' expected '20'.", version)
 	}
+	// Verify the rest of the versions
+	for next := 21; next <= database.CurrentVersion; next++ {
+		err = db.updateTables(version, next)
+		if err != nil {
+			t.Fatalf("error updating database from %d to %d: %v", version, next, err)
+		}
+		version = db.checkVersion()
+		if version != next {
+			t.Fatalf("Version set to '%v' expected '%v'.", version, next)
+		}
+	}
 	// Check for error on drop tables as well. Because we can.
 	err = db.dropTables()
 	if err != nil {

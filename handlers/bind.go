@@ -79,6 +79,10 @@ func (h Handler) Bind(group *echo.Group) {
 	group.POST("/distances", h.GetDistances)
 	group.POST("/distances/add", h.AddDistances)
 	group.DELETE("/distances/delete", h.DeleteDistances)
+	// Courses, which are every distance and segment along with the distances' routes
+	group.POST("/courses", h.GetCourses)
+	group.POST("/courses/add", h.AddCourses)
+	group.DELETE("/courses/delete", h.DeleteCourses)
 }
 
 func (h Handler) BindRestricted(group *echo.Group) {

@@ -88,7 +88,7 @@ func (m *MySQL) GetDistance(eventYearID int64, dist_name string) (*types.Distanc
 	defer cancelfunc()
 	res, err := db.QueryContext(
 		ctx,
-		"SELECT distance_id, distance_name, certification "+
+		"SELECT distance_id, distance_name, certification, distance_value, distance_unit "+
 			"FROM distances WHERE event_year_id=? AND distance_name=?;",
 		eventYearID,
 		dist_name,
@@ -103,6 +103,8 @@ func (m *MySQL) GetDistance(eventYearID int64, dist_name string) (*types.Distanc
 			&dist.Identifier,
 			&dist.Name,
 			&dist.Certification,
+			&dist.DistanceValue,
+			&dist.DistanceUnit,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("error getting distance: %v", err)
@@ -121,7 +123,7 @@ func (m *MySQL) GetDistances(eventYearID int64) ([]types.Distance, error) {
 	defer cancelfunc()
 	res, err := db.QueryContext(
 		ctx,
-		"SELECT distance_id, distance_name, certification "+
+		"SELECT distance_id, distance_name, certification, distance_value, distance_unit "+
 			"FROM distances WHERE event_year_id=?;",
 		eventYearID,
 	)
@@ -136,6 +138,8 @@ func (m *MySQL) GetDistances(eventYearID int64) ([]types.Distance, error) {
 			&dist.Identifier,
 			&dist.Name,
 			&dist.Certification,
+			&dist.DistanceValue,
+			&dist.DistanceUnit,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("error getting distance: %v", err)

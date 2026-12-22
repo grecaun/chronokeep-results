@@ -28,7 +28,7 @@ const (
 	MaxOpenConnections    = 20
 	MaxIdleConnections    = 20
 	MaxConnectionLifetime = time.Minute * 5
-	CurrentVersion        = 26
+	CurrentVersion        = 27
 )
 
 
@@ -137,6 +137,12 @@ type Database interface {
 	GetDistance(eventYearID int64, distance_name string) (*types.Distance, error)
 	GetDistances(eventYearID int64) ([]types.Distance, error)
 	DeleteDistances(eventYearID int64) (int64, error)
+	// Course functions
+	// ReplaceCourses saves an event year's distances, segments, and courses in place of all the ones it has.
+	ReplaceCourses(eventYearID int64, distances []types.Distance, segments []types.Segment, courses []types.Course) error
+	GetCourses(eventYearID int64) ([]types.Course, error)
+	// DeleteCourses removes an event year's distances, segments, and courses.
+	DeleteCourses(eventYearID int64) (int64, error)
 	// Close the database.
 	Close()
 }

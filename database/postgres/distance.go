@@ -82,7 +82,7 @@ func (p *Postgres) GetDistance(eventYearID int64, dist_name string) (*types.Dist
 	defer cancelfunc()
 	res, err := db.Query(
 		ctx,
-		"SELECT distance_id, distance_name, certification "+
+		"SELECT distance_id, distance_name, certification, distance_value, distance_unit "+
 			"FROM distances WHERE event_year_id=$1 AND distance_name=$2;",
 		eventYearID,
 		dist_name,
@@ -97,6 +97,8 @@ func (p *Postgres) GetDistance(eventYearID int64, dist_name string) (*types.Dist
 			&dist.Identifier,
 			&dist.Name,
 			&dist.Certification,
+			&dist.DistanceValue,
+			&dist.DistanceUnit,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("error getting distance: %v", err)
@@ -115,7 +117,7 @@ func (p *Postgres) GetDistances(eventYearID int64) ([]types.Distance, error) {
 	defer cancelfunc()
 	res, err := db.Query(
 		ctx,
-		"SELECT distance_id, distance_name, certification "+
+		"SELECT distance_id, distance_name, certification, distance_value, distance_unit "+
 			"FROM distances WHERE event_year_id=$1;",
 		eventYearID,
 	)
@@ -130,6 +132,8 @@ func (p *Postgres) GetDistances(eventYearID int64) ([]types.Distance, error) {
 			&dist.Identifier,
 			&dist.Name,
 			&dist.Certification,
+			&dist.DistanceValue,
+			&dist.DistanceUnit,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("error getting distance: %v", err)
