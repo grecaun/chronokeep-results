@@ -31,9 +31,12 @@ import (
 	"database/sql"
 
 	"github.com/go-playground/validator/v10"
-	_ "github.com/go-sql-driver/mysql"
+	driver "github.com/go-sql-driver/mysql"
 	log "github.com/sirupsen/logrus"
 )
+
+// duplicateColumn is the error number MySQL gives when a column being added is already there.
+const duplicateColumn = 1060
 
 type MySQL struct {
 	db       *sql.DB
@@ -516,7 +519,7 @@ func (m *MySQL) updateTables(oldVersion, newVersion int) error {
 	if m.db == nil {
 		return fmt.Errorf("database not set up")
 	}
-	ctx, cancelfunc := context.WithTimeout(context.Background(), time.Second*5)
+	ctx, cancelfunc := context.WithTimeout(context.Background(), database.UpdateTimeout)
 	defer cancelfunc()
 	if oldVersion < 2 && newVersion >= 2 {
 		log.Debug("Updating to database version 2.")
@@ -1163,7 +1166,8 @@ func (m *MySQL) updateTables(oldVersion, newVersion int) error {
 			},
 		} {
 			_, err := tx.ExecContext(ctx, step.query)
-			if err != nil {
+			// a column that's already there is from an update that was cut off
+			if err != nil && !isDuplicateColumn(err) {
 				tx.Rollback()
 				return fmt.Errorf("error updating from version %d to %d in query %s: %v", oldVersion, newVersion, step.name, err)
 			}
@@ -1188,7 +1192,8 @@ func (m *MySQL) updateTables(oldVersion, newVersion int) error {
 			},
 		} {
 			_, err := tx.ExecContext(ctx, step.query)
-			if err != nil {
+			// a column that's already there is from an update that was cut off
+			if err != nil && !isDuplicateColumn(err) {
 				tx.Rollback()
 				return fmt.Errorf("error updating from version %d to %d in query %s: %v", oldVersion, newVersion, step.name, err)
 			}
@@ -1209,6 +1214,13 @@ func (m *MySQL) updateTables(oldVersion, newVersion int) error {
 		return fmt.Errorf("error committing transaction: %v", err)
 	}
 	return nil
+}
+
+// isDuplicateColumn checks if a column couldn't be added because it's already there. MySQL keeps each new column
+// even when the rest of an update is undone.
+func isDuplicateColumn(err error) bool {
+	var myErr *driver.MySQLError
+	return errors.As(err, &myErr) && myErr.Number == duplicateColumn
 }
 
 func (m *MySQL) updateDB(newdb *sql.DB) {

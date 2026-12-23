@@ -133,10 +133,10 @@ func (p *Postgres) getResultsInternal(eventYearID int64, bib *string, rtype Resu
 						"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 						"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
 						"division_ranking, distance_type FROM result r NATURAL JOIN person p "+
-						"JOIN (SELECT bib AS mx_bib, event_year_id AS mx_event_year_id, MAX(seconds) as mx_seconds "+
+						"JOIN (SELECT bib AS mx_bib, event_year_id AS mx_event_year_id, segment AS mx_segment, MAX(seconds) as mx_seconds "+
 						"FROM result NATURAL JOIN person GROUP BY bib, event_year_id, segment) b "+
 						"ON b.mx_bib=p.bib AND b.mx_event_year_id=p.event_year_id "+
-						"AND b.mx_seconds=r.seconds "+
+						"AND b.mx_segment=r.segment AND b.mx_seconds=r.seconds "+
 						"WHERE event_year_id=$1 AND distance=$2 ORDER BY seconds ASC LIMIT $3 OFFSET $4;",
 					eventYearID,
 					distance,
@@ -150,10 +150,10 @@ func (p *Postgres) getResultsInternal(eventYearID int64, bib *string, rtype Resu
 						"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 						"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
 						"division_ranking, distance_type FROM result r NATURAL JOIN person p "+
-						"JOIN (SELECT bib AS mx_bib, event_year_id AS mx_event_year_id, MAX(seconds) as mx_seconds "+
+						"JOIN (SELECT bib AS mx_bib, event_year_id AS mx_event_year_id, segment AS mx_segment, MAX(seconds) as mx_seconds "+
 						"FROM result NATURAL JOIN person GROUP BY bib, event_year_id, segment) b "+
 						"ON b.mx_bib=p.bib AND b.mx_event_year_id=p.event_year_id "+
-						"AND b.mx_seconds=r.seconds "+
+						"AND b.mx_segment=r.segment AND b.mx_seconds=r.seconds "+
 						"WHERE event_year_id=$1 AND distance=$2 ORDER BY seconds ASC;",
 					eventYearID,
 					distance,
@@ -216,10 +216,10 @@ func (p *Postgres) getResultsInternal(eventYearID int64, bib *string, rtype Resu
 					"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 					"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
 					"division_ranking, distance_type FROM result r NATURAL JOIN person p "+
-					"JOIN (SELECT bib AS mx_bib, event_year_id AS mx_event_year_id, MAX(seconds) as mx_seconds "+
+					"JOIN (SELECT bib AS mx_bib, event_year_id AS mx_event_year_id, segment AS mx_segment, MAX(seconds) as mx_seconds "+
 					"FROM result NATURAL JOIN person GROUP BY bib, event_year_id, segment) b "+
 					"ON b.mx_bib=p.bib AND b.mx_event_year_id=p.event_year_id "+
-					"AND b.mx_seconds=r.seconds "+
+					"AND b.mx_segment=r.segment AND b.mx_seconds=r.seconds "+
 					"WHERE event_year_id=$1 ORDER BY seconds ASC LIMIT $2 OFFSET $3;",
 				eventYearID,
 				limit,
@@ -232,10 +232,10 @@ func (p *Postgres) getResultsInternal(eventYearID int64, bib *string, rtype Resu
 					"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 					"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
 					"division_ranking, distance_type FROM result r NATURAL JOIN person p "+
-					"JOIN (SELECT bib AS mx_bib, event_year_id AS mx_event_year_id, MAX(seconds) as mx_seconds "+
+					"JOIN (SELECT bib AS mx_bib, event_year_id AS mx_event_year_id, segment AS mx_segment, MAX(seconds) as mx_seconds "+
 					"FROM result NATURAL JOIN person GROUP BY bib, event_year_id, segment) b "+
 					"ON b.mx_bib=p.bib AND b.mx_event_year_id=p.event_year_id "+
-					"AND b.mx_seconds=r.seconds "+
+					"AND b.mx_segment=r.segment AND b.mx_seconds=r.seconds "+
 					"WHERE event_year_id=$1 ORDER BY seconds ASC;",
 				eventYearID,
 			)
@@ -281,6 +281,10 @@ func (p *Postgres) getResultsInternal(eventYearID int64, bib *string, rtype Resu
 			return nil, fmt.Errorf("error getting result: %v", err)
 		}
 		outResults = append(outResults, result)
+	}
+	// a read that was cut short looks like it's done
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading results: %v", err)
 	}
 	return outResults, nil
 }

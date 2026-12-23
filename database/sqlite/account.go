@@ -83,6 +83,10 @@ func (s *SQLite) getAccountInternal(email, key *string, id, authID *int64) (*typ
 			return nil, fmt.Errorf("error getting account information: %v", err)
 		}
 	} else {
+		// a read that was cut short looks like there isn't one
+		if err := res.Err(); err != nil {
+			return nil, fmt.Errorf("error reading account: %v", err)
+		}
 		return nil, nil
 	}
 	return &outAccount, nil
@@ -122,6 +126,10 @@ func (s *SQLite) GetLinkedAccounts(account int64) ([]types.Account, error) {
 		}
 		outAccounts = append(outAccounts, account)
 	}
+	// a read that was cut short looks like it's done
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading account: %v", err)
+	}
 	return outAccounts, nil
 }
 
@@ -153,6 +161,10 @@ func (s *SQLite) GetAllLinks() ([]types.AccountLink, error) {
 			return nil, fmt.Errorf("error getting account link: %v", err)
 		}
 		outLinks = append(outLinks, link)
+	}
+	// a read that was cut short looks like it's done
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading account links: %v", err)
 	}
 	return outLinks, nil
 }
@@ -265,6 +277,10 @@ func (s *SQLite) GetAccounts() ([]types.Account, error) {
 			return nil, fmt.Errorf("error getting account information: %v", err)
 		}
 		outAccounts = append(outAccounts, account)
+	}
+	// a read that was cut short looks like it's done
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading accounts: %v", err)
 	}
 	return outAccounts, nil
 }
@@ -433,6 +449,10 @@ func (s *SQLite) GetDeletedAccount(email string) (*types.Account, error) {
 			return nil, fmt.Errorf("error getting account information: %v", err)
 		}
 	} else {
+		// a read that was cut short looks like there isn't one
+		if err := res.Err(); err != nil {
+			return nil, fmt.Errorf("error reading account: %v", err)
+		}
 		return nil, nil
 	}
 	return &outAccount, nil

@@ -65,6 +65,10 @@ func (p *Postgres) GetPerson(slug, year, bib string) (*types.Person, error) {
 		}
 		return &outPerson, nil
 	}
+	// a read that was cut short looks like there isn't one
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading person: %v", err)
+	}
 	return nil, nil
 }
 
@@ -107,6 +111,10 @@ func (p *Postgres) GetPeople(slug, year string) ([]types.Person, error) {
 			return nil, fmt.Errorf("error getting person: %v", err)
 		}
 		output = append(output, person)
+	}
+	// a read that was cut short looks like it's done
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading people: %v", err)
 	}
 	return output, nil
 }

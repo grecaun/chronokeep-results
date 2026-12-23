@@ -135,6 +135,10 @@ func (m *MySQL) GetDistanceSegments(eventYearID int64, distance string) ([]types
 		}
 		output = append(output, seg)
 	}
+	// a read that was cut short looks like it's done
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading segments: %v", err)
+	}
 	return output, nil
 }
 
@@ -173,6 +177,10 @@ func (m *MySQL) GetSegments(eventYearID int64) ([]types.Segment, error) {
 			return nil, fmt.Errorf("error getting segment: %v", err)
 		}
 		output = append(output, seg)
+	}
+	// a read that was cut short looks like it's done
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading segments: %v", err)
 	}
 	return output, nil
 }

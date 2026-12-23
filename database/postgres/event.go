@@ -67,6 +67,10 @@ func (p *Postgres) GetEvent(slug string) (*types.Event, error) {
 		}
 		return &outEvent, nil
 	}
+	// a read that was cut short looks like there isn't one
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading event: %v", err)
+	}
 	return nil, nil
 }
 
@@ -130,6 +134,10 @@ func (p *Postgres) getEventsInternal(account *int64, restricted ...bool) ([]type
 			return nil, fmt.Errorf("error getting event: %v", err)
 		}
 		outEvents = append(outEvents, event)
+	}
+	// a read that was cut short looks like it's done
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading event: %v", err)
 	}
 	return outEvents, nil
 }

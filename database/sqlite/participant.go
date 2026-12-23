@@ -128,6 +128,10 @@ func (s *SQLite) AddParticipants(eventYearID int64, participants []types.Partici
 		}
 		altMap[altId] = id
 	}
+	// a read that was cut short looks like it's done
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading participant ids: %v", err)
+	}
 	output := make([]types.Participant, 0)
 	for _, participant := range participants {
 		if id, ok := altMap[participant.AlternateId]; ok {
@@ -248,6 +252,10 @@ func (s *SQLite) GetParticipants(eventYearID int64, limit, page int, updated_aft
 			return nil, fmt.Errorf("error getting participant: %v", err)
 		}
 		output = append(output, participant)
+	}
+	// a read that was cut short looks like it's done
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading participants: %v", err)
 	}
 	return output, nil
 }
@@ -399,6 +407,10 @@ func (s *SQLite) UpdateParticipant(eventYearID int64, participant types.Particip
 		// what was saved, since an update can't take back a check-in
 		output.CheckedIn = checkedIn != 0
 	} else {
+		// a read that was cut short looks like there isn't one
+		if err := res.Err(); err != nil {
+			return nil, fmt.Errorf("error reading participant_id: %v", err)
+		}
 		tx.Rollback()
 		return nil, fmt.Errorf("participant not found after add: %v", err)
 	}

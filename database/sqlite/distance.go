@@ -111,6 +111,10 @@ func (s *SQLite) GetDistance(eventYearID int64, dist_name string) (*types.Distan
 		}
 		return &dist, nil
 	}
+	// a read that was cut short looks like there isn't one
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading distances: %v", err)
+	}
 	return nil, nil
 }
 
@@ -145,6 +149,10 @@ func (s *SQLite) GetDistances(eventYearID int64) ([]types.Distance, error) {
 			return nil, fmt.Errorf("error getting distance: %v", err)
 		}
 		output = append(output, dist)
+	}
+	// a read that was cut short looks like it's done
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading distances: %v", err)
 	}
 	return output, nil
 }

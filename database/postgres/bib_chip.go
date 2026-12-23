@@ -102,6 +102,10 @@ func (p *Postgres) GetBibChips(eventYearID int64) ([]types.BibChip, error) {
 		}
 		output = append(output, bc)
 	}
+	// a read that was cut short looks like it's done
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading bibchips: %v", err)
+	}
 	return output, nil
 }
 

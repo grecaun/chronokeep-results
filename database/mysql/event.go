@@ -66,6 +66,10 @@ func (m *MySQL) GetEvent(slug string) (*types.Event, error) {
 		}
 		return &outEvent, nil
 	}
+	// a read that was cut short looks like there isn't one
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading event: %v", err)
+	}
 	return nil, nil
 }
 
@@ -129,6 +133,10 @@ func (m *MySQL) getEventsInternal(account *int64, restricted ...bool) ([]types.E
 			return nil, fmt.Errorf("error getting event: %v", err)
 		}
 		outEvents = append(outEvents, event)
+	}
+	// a read that was cut short looks like it's done
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading event: %v", err)
 	}
 	return outEvents, nil
 }

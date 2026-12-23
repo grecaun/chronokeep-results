@@ -542,7 +542,7 @@ func (s *SQLite) updateTables(oldVersion, newVersion int) error {
 	if s.db == nil {
 		return fmt.Errorf("database not set up")
 	}
-	ctx, cancelfunc := context.WithTimeout(context.Background(), time.Second*5)
+	ctx, cancelfunc := context.WithTimeout(context.Background(), database.UpdateTimeout)
 	defer cancelfunc()
 
 	tx, err := s.db.Begin()

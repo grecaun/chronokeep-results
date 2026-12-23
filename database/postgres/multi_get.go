@@ -76,6 +76,10 @@ func (p *Postgres) GetAccountAndEvent(slug string) (*types.MultiGet, error) {
 		outVal.Event.AccountIdentifier = outVal.Account.Identifier
 		return &outVal, nil
 	}
+	// a read that was cut short looks like there isn't one
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading account and event from database: %v", err)
+	}
 	return nil, nil
 }
 
@@ -150,6 +154,10 @@ func (p *Postgres) GetAccountEventAndYear(slug, year string) (*types.MultiGet, e
 		outVal.Event.AccountIdentifier = outVal.Account.Identifier
 		outVal.EventYear.EventIdentifier = outVal.Event.Identifier
 		return &outVal, nil
+	}
+	// a read that was cut short looks like there isn't one
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading account and event from database: %v", err)
 	}
 	return nil, nil
 }
@@ -286,6 +294,10 @@ func (p *Postgres) GetKeyAndAccount(key string) (*types.MultiKey, error) {
 		}
 		outVal.Key.AccountIdentifier = outVal.Account.Identifier
 		return &outVal, nil
+	}
+	// a read that was cut short looks like there isn't one
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading account and event from database: %v", err)
 	}
 	return nil, nil
 }

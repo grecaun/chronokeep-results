@@ -55,6 +55,10 @@ func (m *MySQL) GetAccountCallRecords(account int64) ([]types.CallRecord, error)
 		}
 		records = append(records, record)
 	}
+	// a read that was cut short looks like it's done
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading account call records: %v", err)
+	}
 	return records, nil
 }
 
@@ -87,6 +91,10 @@ func (m *MySQL) GetCallRecord(account int64, inTime int64) (*types.CallRecord, e
 			return nil, fmt.Errorf("error getting call record information: %v", err)
 		}
 	} else {
+		// a read that was cut short looks like there isn't one
+		if err := res.Err(); err != nil {
+			return nil, fmt.Errorf("error reading specific call record: %v", err)
+		}
 		return nil, nil
 	}
 	return &record, nil

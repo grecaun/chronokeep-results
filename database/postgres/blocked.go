@@ -100,6 +100,10 @@ func (p *Postgres) GetBlockedPhones() ([]string, error) {
 		}
 		phones = append(phones, phone)
 	}
+	// a read that was cut short looks like it's done
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading blocked phone numbers: %v", err)
+	}
 	return phones, nil
 }
 
@@ -198,6 +202,10 @@ func (p *Postgres) GetBlockedEmails() ([]string, error) {
 			return nil, fmt.Errorf("unable to pull email: %v", err)
 		}
 		emails = append(emails, email)
+	}
+	// a read that was cut short looks like it's done
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading blocked emails: %v", err)
 	}
 	return emails, nil
 }

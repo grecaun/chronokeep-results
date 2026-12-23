@@ -214,6 +214,10 @@ func (p *Postgres) GetParticipants(eventYearID int64, limit, page int, updated_a
 		}
 		output = append(output, participant)
 	}
+	// a read that was cut short looks like it's done
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading participants: %v", err)
+	}
 	return output, nil
 }
 

@@ -120,6 +120,10 @@ func (s *SQLite) GetSubscribedPhones(eventYearID int64) ([]types.SmsSubscription
 		}
 		outSubs = append(outSubs, sub)
 	}
+	// a read that was cut short looks like it's done
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading sms subscriptions: %v", err)
+	}
 	return outSubs, nil
 }
 

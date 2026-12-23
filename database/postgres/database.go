@@ -611,7 +611,7 @@ func (p *Postgres) updateTables(oldVersion, newVersion int) error {
 	if p.db == nil {
 		return fmt.Errorf("database not set up")
 	}
-	ctx, cancelfunc := context.WithTimeout(context.Background(), time.Second*5)
+	ctx, cancelfunc := context.WithTimeout(context.Background(), database.UpdateTimeout)
 	defer cancelfunc()
 
 	tx, err := p.db.Begin(ctx)

@@ -1627,3 +1627,47 @@ func TestNoDatabaseResult(t *testing.T) {
 	}
 }
 
+// A split and a finish in the same second are each one result, not two of both.
+func TestLastResultsWithTheSameTime(t *testing.T) {
+	db, finalize, err := setupTests(t)
+	if err != nil {
+		t.Fatalf("setup error: %v", err)
+	}
+	defer finalize(t)
+	account, err := db.AddAccount(types.Account{Name: "John Smith", Email: "sametime@test.com", Type: "admin"})
+	if err != nil {
+		t.Fatalf("Error adding account: %v", err)
+	}
+	event, err := db.AddEvent(types.Event{AccountIdentifier: account.Identifier, Name: "Same Time", Slug: "same-time", Type: "distance"})
+	if err != nil {
+		t.Fatalf("Error adding event: %v", err)
+	}
+	year, err := db.AddEventYear(types.EventYear{
+		EventIdentifier: event.Identifier,
+		Year:            "2025",
+		DateTime:        time.Date(2025, 6, 15, 8, 0, 0, 0, time.Local),
+		DaysAllowed:     1,
+		RankingType:     "gun",
+	})
+	if err != nil {
+		t.Fatalf("Error adding event year: %v", err)
+	}
+	result := func(segment string, seconds int) types.Result {
+		return types.Result{PersonId: "1", Bib: "1", First: "Ann", Last: "Runner", Distance: "5K", Seconds: seconds, Segment: segment, Location: segment, Occurence: 1}
+	}
+	_, err = db.AddResults(year.Identifier, []types.Result{result("Mile 1", 480), result("Mile 3", 1500), result("Finish", 1500)})
+	if err != nil {
+		t.Fatalf("Error adding results: %v", err)
+	}
+	for _, distance := range []string{"", "5K"} {
+		for _, limit := range []int{0, 10} {
+			results, err := db.GetDistanceResults(year.Identifier, distance, limit, 0)
+			if err != nil {
+				t.Fatalf("Error getting results: %v", err)
+			}
+			if len(results) != 3 {
+				t.Errorf("Found %d results for distance %q with limit %d, expected 3: %+v", len(results), distance, limit, results)
+			}
+		}
+	}
+}

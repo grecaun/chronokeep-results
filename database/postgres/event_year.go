@@ -58,6 +58,10 @@ func (p *Postgres) GetEventYear(event_slug, year string) (*types.EventYear, erro
 			return nil, fmt.Errorf("error getting event year: %v", err)
 		}
 	} else {
+		// a read that was cut short looks like there isn't one
+		if err := res.Err(); err != nil {
+			return nil, fmt.Errorf("error reading event year: %v", err)
+		}
 		return nil, nil
 	}
 	return &outEventYear, nil
@@ -93,6 +97,10 @@ func (p *Postgres) oldGetEventYear(event_slug, year string) (*types.EventYear, e
 			return nil, fmt.Errorf("error getting event year: %v", err)
 		}
 	} else {
+		// a read that was cut short looks like there isn't one
+		if err := res.Err(); err != nil {
+			return nil, fmt.Errorf("error reading event year: %v", err)
+		}
 		return nil, nil
 	}
 	return &outEventYear, nil
@@ -131,6 +139,10 @@ func (p *Postgres) GetEventYears(event_slug string) ([]types.EventYear, error) {
 		}
 		outEventYears = append(outEventYears, year)
 	}
+	// a read that was cut short looks like it's done
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading event years: %v", err)
+	}
 	return outEventYears, nil
 }
 
@@ -165,6 +177,10 @@ func (p *Postgres) GetAllEventYears() ([]types.EventYear, error) {
 			return nil, nil
 		}
 		outEventYears = append(outEventYears, year)
+	}
+	// a read that was cut short looks like it's done
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading event years: %v", err)
 	}
 	return outEventYears, nil
 }

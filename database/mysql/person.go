@@ -65,6 +65,10 @@ func (m *MySQL) GetPerson(slug, year, bib string) (*types.Person, error) {
 		}
 		return &outPerson, nil
 	}
+	// a read that was cut short looks like there isn't one
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading person: %v", err)
+	}
 	return nil, nil
 }
 
@@ -107,6 +111,10 @@ func (m *MySQL) GetPeople(slug, year string) ([]types.Person, error) {
 			return nil, fmt.Errorf("error getting person: %v", err)
 		}
 		output = append(output, person)
+	}
+	// a read that was cut short looks like it's done
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading people: %v", err)
 	}
 	return output, nil
 }
@@ -190,6 +198,10 @@ func (m *MySQL) AddPerson(eventYearID int64, person types.Person) (*types.Person
 			&output.Identifier,
 		)
 	} else {
+		// a read that was cut short looks like there isn't one
+		if err := res.Err(); err != nil {
+			return nil, fmt.Errorf("error reading person_id: %v", err)
+		}
 		tx.Rollback()
 		return nil, fmt.Errorf("person not found after add: %v", err)
 	}
@@ -283,6 +295,10 @@ func (m *MySQL) AddPeople(eventYearID int64, people []types.Person) ([]types.Per
 			return nil, fmt.Errorf("error retrieving person ids: %v", err)
 		}
 		altMap[altId] = id
+	}
+	// a read that was cut short looks like it's done
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading person ids: %v", err)
 	}
 	output := make([]types.Person, 0)
 	for _, person := range people {
@@ -432,6 +448,10 @@ func (m *MySQL) UpdatePerson(eventYearID int64, person types.Person) (*types.Per
 			&output.Identifier,
 		)
 	} else {
+		// a read that was cut short looks like there isn't one
+		if err := res.Err(); err != nil {
+			return nil, fmt.Errorf("error reading person_id: %v", err)
+		}
 		tx.Rollback()
 		return nil, fmt.Errorf("person not found after add: %v", err)
 	}

@@ -57,6 +57,10 @@ func (s *SQLite) GetEventYear(event_slug, year string) (*types.EventYear, error)
 			return nil, fmt.Errorf("error getting event year: %v", err)
 		}
 	} else {
+		// a read that was cut short looks like there isn't one
+		if err := res.Err(); err != nil {
+			return nil, fmt.Errorf("error reading event year: %v", err)
+		}
 		return nil, nil
 	}
 	return &outEventYear, nil
@@ -92,6 +96,10 @@ func (s *SQLite) oldGetEventYear(event_slug, year string) (*types.EventYear, err
 			return nil, fmt.Errorf("error getting event year: %v", err)
 		}
 	} else {
+		// a read that was cut short looks like there isn't one
+		if err := res.Err(); err != nil {
+			return nil, fmt.Errorf("error reading event year: %v", err)
+		}
 		return nil, nil
 	}
 	return &outEventYear, nil
@@ -130,6 +138,10 @@ func (s *SQLite) GetEventYears(event_slug string) ([]types.EventYear, error) {
 		}
 		outEventYears = append(outEventYears, year)
 	}
+	// a read that was cut short looks like it's done
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading event years: %v", err)
+	}
 	return outEventYears, nil
 }
 
@@ -164,6 +176,10 @@ func (s *SQLite) GetAllEventYears() ([]types.EventYear, error) {
 			return nil, nil
 		}
 		outEventYears = append(outEventYears, year)
+	}
+	// a read that was cut short looks like it's done
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading event years: %v", err)
 	}
 	return outEventYears, nil
 }

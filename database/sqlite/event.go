@@ -75,6 +75,10 @@ func (s *SQLite) oldGetEvent(slug string) (*types.Event, error) {
 		}
 		return &outEvent, nil
 	}
+	// a read that was cut short looks like there isn't one
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading event: %v", err)
+	}
 	return nil, nil
 }
 
@@ -124,6 +128,10 @@ func (s *SQLite) GetEvent(slug string) (*types.Event, error) {
 			outEvent.RecentTime = &tmp
 		}
 		return &outEvent, nil
+	}
+	// a read that was cut short looks like there isn't one
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading event: %v", err)
 	}
 	return nil, nil
 }
@@ -196,6 +204,10 @@ func (s *SQLite) getEventsInternal(account *int64, restricted ...bool) ([]types.
 			event.RecentTime = &tmp
 		}
 		outEvents = append(outEvents, event)
+	}
+	// a read that was cut short looks like it's done
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading event: %v", err)
 	}
 	return outEvents, nil
 }

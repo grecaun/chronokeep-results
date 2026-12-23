@@ -120,6 +120,10 @@ func (p *Postgres) GetSubscribedPhones(eventYearID int64) ([]types.SmsSubscripti
 		}
 		outSubs = append(outSubs, sub)
 	}
+	// a read that was cut short looks like it's done
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading sms subscriptions: %v", err)
+	}
 	return outSubs, nil
 }
 
