@@ -160,7 +160,10 @@ func (h Handler) GetEvent(c *echo.Context) error {
 	}
 	outParts := make([]types.ResultParticipant, 0)
 	for _, part := range parts {
-		outParts = append(outParts, part.ToResultParticipant())
+		// Read keys work here, so anyone who's anonymous is left out, the same as with results.
+		if !part.Anonymous {
+			outParts = append(outParts, part.ToResultParticipant())
+		}
 	}
 	return c.JSON(http.StatusOK, types.GetEventResponse{
 		Event:        *event,

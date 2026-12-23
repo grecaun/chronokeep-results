@@ -25,6 +25,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/labstack/echo/v5"
 )
@@ -38,6 +39,10 @@ func copyAlternateId(alternateId string, bib string) string {
 	output := fmt.Sprintf("%s-bib-%s", alternateId, strings.TrimSpace(bib))
 	if len(output) > maxAlternateIdLength {
 		output = output[len(output)-maxAlternateIdLength:]
+		// the cut can land in the middle of a letter such as é, which the database won't save the rest of
+		for len(output) > 0 && !utf8.RuneStart(output[0]) {
+			output = output[1:]
+		}
 	}
 	return output
 }

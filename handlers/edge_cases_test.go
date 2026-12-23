@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"chronokeep/results/auth"
 	"chronokeep/results/types"
 	"crypto/hmac"
 	"crypto/sha1"
@@ -755,4 +756,105 @@ func TestNewAlternateIdFitsTheParticipantTable(t *testing.T) {
 	assert.True(t, strings.HasSuffix(id, "1733500000000000000-12"))
 	// Cutting a name never splits a letter in two.
 	assert.True(t, utf8.ValidString(id))
+}
+
+func TestCopyAlternateIdKeepsLettersWhole(t *testing.T) {
+	// Cutting a long id at the front never leaves part of a letter behind.
+	for length := 40; length < 60; length++ {
+		id := copyAlternateId(strings.Repeat("é", length)+"x", "123")
+		assert.LessOrEqual(t, len(id), maxAlternateIdLength)
+		assert.True(t, utf8.ValidString(id), "%q", id)
+		assert.True(t, strings.HasSuffix(id, "x-bib-123"))
+	}
+}
+
+func TestGetEventLeavesOutAnonymousParticipants(t *testing.T) {
+	// POST, /event
+	variables, finalize := setupTests(t)
+	defer finalize(t)
+	h := Handler{}
+	h.Setup()
+	years, err := database.GetEventYears(variables.events["event1"].Slug)
+	if !assert.NoError(t, err) {
+		t.FailNow()
+	}
+	recent := mostRecentYear(years, time.Now())
+	if !assert.NotNil(t, recent) {
+		t.FailNow()
+	}
+	_, err = database.AddParticipants(recent.Identifier, []types.Participant{
+		{AlternateId: "hidden-1", Bib: "9001", First: "Hidden", Last: "Runner", Birthdate: "1/1/1990", Distance: "1 Mile", Anonymous: true},
+		{AlternateId: "shown-1", Bib: "9002", First: "Shown", Last: "Runner", Birthdate: "1/1/1990", Distance: "1 Mile"},
+	})
+	assert.NoError(t, err)
+	request, response := jsonRequest(t, http.MethodPost, "/event", types.GetEventRequest{
+		Slug: variables.events["event1"].Slug,
+	}, variables.knownValues["read"])
+	assert.NoError(t, h.GetEvent(echo.New().NewContext(request, response)))
+	assert.Equal(t, http.StatusOK, response.Code)
+	assert.Contains(t, response.Body.String(), "Shown")
+	assert.NotContains(t, response.Body.String(), "Hidden")
+}
+
+func TestGetBibResultsWithoutAYear(t *testing.T) {
+	// POST, /results/bib
+	variables, finalize := setupTests(t)
+	defer finalize(t)
+	h := Handler{}
+	h.Setup()
+	mult, err := database.GetEventAndYear(variables.events["event1"].Slug, "")
+	if !assert.NoError(t, err) || !assert.NotNil(t, mult) || !assert.NotNil(t, mult.EventYear) {
+		t.FailNow()
+	}
+	_, err = database.AddResults(mult.EventYear.Identifier, []types.Result{
+		{PersonId: "latest-1", Bib: "9003", First: "Latest", Last: "Runner", Distance: "1 Mile", Location: "Finish", Segment: "Finish", Seconds: 400, Finish: true, DistanceType: "distance"},
+	})
+	assert.NoError(t, err)
+	request, response := jsonRequest(t, http.MethodPost, "/results/bib", types.GetBibResultsRequest{
+		Slug: variables.events["event1"].Slug,
+		Bib:  "9003",
+	}, variables.knownValues["read"])
+	assert.NoError(t, h.GetBibResults(echo.New().NewContext(request, response)))
+	assert.Equal(t, http.StatusOK, response.Code)
+	assert.Contains(t, response.Body.String(), "Latest")
+}
+
+func TestDeleteKeyOfAnInactiveAccount(t *testing.T) {
+	// DELETE, /key/delete
+	variables, finalize := setupTests(t)
+	defer finalize(t)
+	h := Handler{}
+	h.Setup()
+	defer func() {
+		inactiveLock.Lock()
+		inactiveAccounts = make(map[int64]bool)
+		inactiveLock.Unlock()
+	}()
+	owner := variables.accounts[1]
+	_, err := database.AddKey(types.Key{
+		AccountIdentifier: owner.Identifier,
+		Name:              "left over",
+		Value:             "inactive-key-to-delete-1234",
+		Type:              "write",
+	})
+	assert.NoError(t, err)
+	// tied to the accounts API, then locked there
+	other := loginToken(t, variables.accounts[2])
+	_, err = localAccount(auth.Account{Identifier: 801, Name: owner.Name, Email: owner.Email}, owner.Type)
+	assert.NoError(t, err)
+	inactiveLock.Lock()
+	inactiveAccounts = map[int64]bool{801: true}
+	inactiveLock.Unlock()
+	remove := func(token string) int {
+		request, response := jsonRequest(t, http.MethodDelete, "/key/delete", types.DeleteKeyRequest{
+			Key: "inactive-key-to-delete-1234",
+		}, token)
+		assert.NoError(t, h.DeleteKey(echo.New().NewContext(request, response)))
+		return response.Code
+	}
+	assert.Equal(t, http.StatusUnauthorized, remove(other))
+	assert.Equal(t, http.StatusOK, remove(loginToken(t, variables.accounts[0])))
+	key, err := database.GetKey("inactive-key-to-delete-1234")
+	assert.NoError(t, err)
+	assert.Nil(t, key)
 }

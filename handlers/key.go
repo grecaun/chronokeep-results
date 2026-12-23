@@ -136,8 +136,8 @@ func (h Handler) DeleteKey(c *echo.Context) error {
 	if len(request.Key) < 1 {
 		return getAPIError(c, http.StatusBadRequest, "Bad Request", errors.New("no key specified"))
 	}
-	// Get Key to be deleted.
-	multiKey, err := getKeyAndAccount(request.Key)
+	// Get Key to be deleted. A key that isn't taken anymore because of its account can still be deleted.
+	multiKey, err := database.GetKeyAndAccount(request.Key)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Key/Account", err)
 	}

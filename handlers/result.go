@@ -367,7 +367,7 @@ func (h Handler) GetBibResults(c *echo.Context) error {
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Results", err)
 	}
-	person, err := database.GetPerson(request.Slug, request.Year, request.Bib)
+	person, err := database.GetPerson(mult.Event.Slug, mult.EventYear.Year, request.Bib)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Retrieving Person", err)
 	}
