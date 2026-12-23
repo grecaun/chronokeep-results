@@ -338,7 +338,7 @@ func (m *MySQL) DeleteAccount(id int64) error {
 	defer tx.Rollback()
 	res, err := tx.ExecContext(
 		ctx,
-		"UPDATE account SET account_deleted=TRUE WHERE account_id=?",
+		"UPDATE account SET account_deleted=TRUE WHERE account_deleted=FALSE AND account_id=?",
 		id,
 	)
 	if err != nil {
@@ -381,7 +381,7 @@ func (m *MySQL) ResurrectAccount(email string) error {
 	defer cancelfunc()
 	res, err := db.ExecContext(
 		ctx,
-		"UPDATE account SET account_deleted=FALSE WHERE LOWER(account_email)=LOWER(?)",
+		"UPDATE account SET account_deleted=FALSE WHERE account_deleted=TRUE AND LOWER(account_email)=LOWER(?)",
 		email,
 	)
 	if err != nil {

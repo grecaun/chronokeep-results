@@ -181,7 +181,7 @@ func (m *MySQL) GetParticipants(eventYearID int64, limit, page int, updated_afte
 			res, err = db.QueryContext(
 				ctx,
 				"SELECT participant_id, bib, first, last, birthdate, gender, age_group, distance, anonymous, alternate_id, apparel, sms_enabled, mobile, updated_at, duplicate_bib, checked_in "+
-					"FROM participant WHERE event_year_id=? AND updated_at >=? ORDER BY distance ASC, last ASC, first ASC LIMIT ? OFFSET ?;",
+					"FROM participant WHERE event_year_id=? AND updated_at >=? ORDER BY distance ASC, last ASC, first ASC, participant_id ASC LIMIT ? OFFSET ?;",
 				eventYearID,
 				*updated_after,
 				limit,
@@ -191,7 +191,7 @@ func (m *MySQL) GetParticipants(eventYearID int64, limit, page int, updated_afte
 			res, err = db.QueryContext(
 				ctx,
 				"SELECT participant_id, bib, first, last, birthdate, gender, age_group, distance, anonymous, alternate_id, apparel, sms_enabled, mobile, updated_at, duplicate_bib, checked_in "+
-					"FROM participant WHERE event_year_id=? ORDER BY distance ASC, last ASC, first ASC LIMIT ? OFFSET ?;",
+					"FROM participant WHERE event_year_id=? ORDER BY distance ASC, last ASC, first ASC, participant_id ASC LIMIT ? OFFSET ?;",
 				eventYearID,
 				limit,
 				page*limit,

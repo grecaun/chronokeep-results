@@ -150,7 +150,7 @@ func (m *MySQL) DeleteKey(key types.Key) error {
 	defer cancelfunc()
 	res, err := db.ExecContext(
 		ctx,
-		"UPDATE api_key SET key_deleted=TRUE WHERE key_value=?;",
+		"UPDATE api_key SET key_deleted=TRUE WHERE key_deleted=FALSE AND key_value=?;",
 		key.Value,
 	)
 	if err != nil {

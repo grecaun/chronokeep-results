@@ -20,6 +20,7 @@ package postgres
 
 import (
 	"chronokeep/results/types"
+	"fmt"
 	"strconv"
 	"testing"
 	"time"
@@ -1669,5 +1670,155 @@ func TestLastResultsWithTheSameTime(t *testing.T) {
 				t.Errorf("Found %d results for distance %q with limit %d, expected 3: %+v", len(results), distance, limit, results)
 			}
 		}
+	}
+}
+
+// bibTestYear adds an event year for the tests below.
+func bibTestYear(t *testing.T, db *Postgres, slug string) int64 {
+	account, err := db.AddAccount(types.Account{Name: "John Smith", Email: slug + "@test.com", Type: "admin"})
+	if err != nil {
+		t.Fatalf("Error adding account: %v", err)
+	}
+	event, err := db.AddEvent(types.Event{AccountIdentifier: account.Identifier, Name: slug, Slug: slug, Type: "distance"})
+	if err != nil {
+		t.Fatalf("Error adding event: %v", err)
+	}
+	year, err := db.AddEventYear(types.EventYear{
+		EventIdentifier: event.Identifier,
+		Year:            "2025",
+		DateTime:        time.Date(2025, 6, 15, 8, 0, 0, 0, time.Local),
+		DaysAllowed:     1,
+		RankingType:     "gun",
+	})
+	if err != nil {
+		t.Fatalf("Error adding event year: %v", err)
+	}
+	return year.Identifier
+}
+
+// People can be given a different bib after their results are up, or trade with someone.
+func TestAddResultsWithChangedBibs(t *testing.T) {
+	db, finalize, err := setupTests(t)
+	if err != nil {
+		t.Fatalf("setup error: %v", err)
+	}
+	defer finalize(t)
+	year := bibTestYear(t, db, "changed-bibs")
+	result := func(id, bib, first string, seconds int) types.Result {
+		return types.Result{PersonId: id, Bib: bib, First: first, Last: "Runner", Distance: "5K", Seconds: seconds, Segment: "Finish", Location: "Finish", Occurence: 1, Finish: true}
+	}
+	uploads := [][]types.Result{
+		{result("a", "1", "Ann", 1000), result("b", "2", "Bob", 1100), result("c", "3", "Cy", 1200)},
+		// Ann and Bob trade, and Cy gets a new one
+		{result("a", "2", "Ann", 1001), result("b", "1", "Bob", 1101), result("c", "4", "Cy", 1201)},
+	}
+	for _, upload := range uploads {
+		if _, err = db.AddResults(year, upload); err != nil {
+			t.Fatalf("Error adding results: %v", err)
+		}
+		results, err := db.GetResults(year, 0, 0)
+		if err != nil {
+			t.Fatalf("Error getting results: %v", err)
+		}
+		if len(results) != len(upload) {
+			t.Fatalf("Found %d results, expected %d: %+v", len(results), len(upload), results)
+		}
+		for i := range upload {
+			if results[i].First != upload[i].First || results[i].Bib != upload[i].Bib || results[i].Seconds != upload[i].Seconds {
+				t.Errorf("Found %s with bib %s and %d seconds, expected %s with bib %s and %d.",
+					results[i].First, results[i].Bib, results[i].Seconds, upload[i].First, upload[i].Bib, upload[i].Seconds)
+			}
+		}
+	}
+}
+
+// Two people can end up with the same bib, and each keeps their own results.
+func TestAddResultsWithASharedBib(t *testing.T) {
+	db, finalize, err := setupTests(t)
+	if err != nil {
+		t.Fatalf("setup error: %v", err)
+	}
+	defer finalize(t)
+	year := bibTestYear(t, db, "shared-bib")
+	upload := []types.Result{
+		{PersonId: "a", Bib: "1", First: "Ann", Last: "Runner", Distance: "5K", Seconds: 1000, Segment: "Finish", Location: "Finish", Occurence: 1, Finish: true},
+		{PersonId: "b", Bib: "1", First: "Bob", Last: "Runner", Distance: "5K", Seconds: 1100, Segment: "Finish", Location: "Finish", Occurence: 1, Finish: true},
+	}
+	// the second time nothing's changed
+	for i := 0; i < 2; i++ {
+		if _, err = db.AddResults(year, upload); err != nil {
+			t.Fatalf("Error adding results: %v", err)
+		}
+		results, err := db.GetResults(year, 0, 0)
+		if err != nil {
+			t.Fatalf("Error getting results: %v", err)
+		}
+		if len(results) != 2 || results[0].First != "Ann" || results[1].First != "Bob" {
+			t.Errorf("Expected a result for Ann then one for Bob, found %+v", results)
+		}
+	}
+}
+
+// Paging through people with the same time gives everyone once.
+func TestResultPagesWithTheSameTime(t *testing.T) {
+	db, finalize, err := setupTests(t)
+	if err != nil {
+		t.Fatalf("setup error: %v", err)
+	}
+	defer finalize(t)
+	year := bibTestYear(t, db, "tied-pages")
+	upload := make([]types.Result, 0)
+	for i := 0; i < 30; i++ {
+		id := fmt.Sprint(i)
+		upload = append(upload, types.Result{PersonId: id, Bib: id, First: "Ann", Last: id, Distance: "5K", Seconds: 1000, Milliseconds: 30 - i, Segment: "Finish", Location: "Finish", Occurence: 1, Finish: true})
+	}
+	if _, err = db.AddResults(year, upload); err != nil {
+		t.Fatalf("Error adding results: %v", err)
+	}
+	expected := 29
+	for page := 0; page < 3; page++ {
+		results, err := db.GetFinishResults(year, "", 10, page)
+		if err != nil {
+			t.Fatalf("Error getting results: %v", err)
+		}
+		for _, result := range results {
+			if result.Bib != fmt.Sprint(expected) {
+				t.Errorf("Found bib %s on page %d, expected %d.", result.Bib, page, expected)
+			}
+			expected--
+		}
+	}
+	if expected != -1 {
+		t.Errorf("Not everyone was on a page, %d left.", expected+1)
+	}
+}
+
+func TestParticipantPagesWithTheSameName(t *testing.T) {
+	db, finalize, err := setupTests(t)
+	if err != nil {
+		t.Fatalf("setup error: %v", err)
+	}
+	defer finalize(t)
+	year := bibTestYear(t, db, "same-name-pages")
+	upload := make([]types.Participant, 0)
+	for i := 0; i < 30; i++ {
+		id := fmt.Sprint(i)
+		upload = append(upload, types.Participant{AlternateId: id, Bib: id, First: "Ann", Last: "Same", Birthdate: "1/1/1990", Gender: "F", Distance: "5K"})
+	}
+	if _, err = db.AddParticipants(year, upload); err != nil {
+		t.Fatalf("Error adding participants: %v", err)
+	}
+	found := make(map[string]bool)
+	for page := 0; page < 3; page++ {
+		parts, err := db.GetParticipants(year, 10, page, nil)
+		if err != nil {
+			t.Fatalf("Error getting participants: %v", err)
+		}
+		for _, part := range parts {
+			found[part.AlternateId] = true
+		}
+	}
+	if len(found) != 30 {
+		t.Errorf("Found %d people on the pages, expected 30.", len(found))
 	}
 }

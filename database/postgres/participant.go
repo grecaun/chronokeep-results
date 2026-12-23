@@ -142,7 +142,7 @@ func (p *Postgres) GetParticipants(eventYearID int64, limit, page int, updated_a
 			res, err = db.Query(
 				ctx,
 				"SELECT participant_id, bib, first, last, birthdate, gender, age_group, distance, anonymous, alternate_id, apparel, sms_enabled, mobile, updated_at, duplicate_bib, checked_in "+
-					"FROM participant WHERE event_year_id=$1 AND updated_at>=$2 ORDER BY distance ASC, last ASC, first ASC LIMIT $3 OFFSET $4;",
+					"FROM participant WHERE event_year_id=$1 AND updated_at>=$2 ORDER BY distance ASC, last ASC, first ASC, participant_id ASC LIMIT $3 OFFSET $4;",
 				eventYearID,
 				*updated_after,
 				limit,
@@ -152,7 +152,7 @@ func (p *Postgres) GetParticipants(eventYearID int64, limit, page int, updated_a
 			res, err = db.Query(
 				ctx,
 				"SELECT participant_id, bib, first, last, birthdate, gender, age_group, distance, anonymous, alternate_id, apparel, sms_enabled, mobile, updated_at, duplicate_bib, checked_in "+
-					"FROM participant WHERE event_year_id=$1 ORDER BY distance ASC, last ASC, first ASC LIMIT $2 OFFSET $3;",
+					"FROM participant WHERE event_year_id=$1 ORDER BY distance ASC, last ASC, first ASC, participant_id ASC LIMIT $2 OFFSET $3;",
 				eventYearID,
 				limit,
 				page*limit,

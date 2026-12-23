@@ -215,7 +215,7 @@ func (m *MySQL) DeleteEvent(event types.Event) error {
 	defer tx.Rollback()
 	res, err := tx.ExecContext(
 		ctx,
-		"UPDATE event SET event_deleted=TRUE WHERE event_id=?;",
+		"UPDATE event SET event_deleted=TRUE WHERE event_deleted=FALSE AND event_id=?;",
 		event.Identifier,
 	)
 	if err != nil {

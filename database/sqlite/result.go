@@ -28,6 +28,10 @@ import (
 
 type ResultType int
 
+// resultOrder always puts results in the same order, even the ones with the same time, so none are skipped or
+// repeated between pages.
+const resultOrder = "ORDER BY seconds ASC, milliseconds ASC, person_id ASC, location ASC, occurence ASC"
+
 const (
 	All ResultType = iota
 	Finish
@@ -52,7 +56,7 @@ func (s *SQLite) getResultsInternal(eventYearID int64, bib *string, rtype Result
 					"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 					"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
 					"division_ranking, distance_type FROM result NATURAL JOIN person "+
-					"WHERE event_year_id=? AND bib=? ORDER BY seconds ASC LIMIT ? OFFSET ?;",
+					"WHERE event_year_id=? AND bib=? "+resultOrder+" LIMIT ? OFFSET ?;",
 				eventYearID,
 				bib,
 				limit,
@@ -65,7 +69,7 @@ func (s *SQLite) getResultsInternal(eventYearID int64, bib *string, rtype Result
 					"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 					"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
 					"division_ranking, distance_type FROM result NATURAL JOIN person "+
-					"WHERE event_year_id=? AND bib=? ORDER BY seconds ASC;",
+					"WHERE event_year_id=? AND bib=? "+resultOrder+";",
 				eventYearID,
 				bib,
 			)
@@ -79,7 +83,7 @@ func (s *SQLite) getResultsInternal(eventYearID int64, bib *string, rtype Result
 						"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 						"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
 						"division_ranking, distance_type FROM result NATURAL JOIN person "+
-						"WHERE finish=TRUE AND event_year_id=? AND distance=? ORDER BY seconds ASC LIMIT ? OFFSET ?;",
+						"WHERE finish=TRUE AND event_year_id=? AND distance=? "+resultOrder+" LIMIT ? OFFSET ?;",
 					eventYearID,
 					distance,
 					limit,
@@ -92,7 +96,7 @@ func (s *SQLite) getResultsInternal(eventYearID int64, bib *string, rtype Result
 						"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 						"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
 						"division_ranking, distance_type FROM result NATURAL JOIN person "+
-						"WHERE finish=TRUE AND event_year_id=? AND distance=? ORDER BY seconds ASC;",
+						"WHERE finish=TRUE AND event_year_id=? AND distance=? "+resultOrder+";",
 					eventYearID,
 					distance,
 				)
@@ -105,7 +109,7 @@ func (s *SQLite) getResultsInternal(eventYearID int64, bib *string, rtype Result
 						"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 						"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
 						"division_ranking, distance_type FROM result NATURAL JOIN person "+
-						"WHERE event_year_id=? AND distance=? ORDER BY seconds ASC LIMIT ? OFFSET ?;",
+						"WHERE event_year_id=? AND distance=? "+resultOrder+" LIMIT ? OFFSET ?;",
 					eventYearID,
 					distance,
 					limit,
@@ -118,7 +122,7 @@ func (s *SQLite) getResultsInternal(eventYearID int64, bib *string, rtype Result
 						"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 						"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
 						"division_ranking, distance_type FROM result NATURAL JOIN person "+
-						"WHERE event_year_id=? AND distance=? ORDER BY seconds ASC;",
+						"WHERE event_year_id=? AND distance=? "+resultOrder+";",
 					eventYearID,
 					distance,
 				)
@@ -135,7 +139,7 @@ func (s *SQLite) getResultsInternal(eventYearID int64, bib *string, rtype Result
 						"FROM result NATURAL JOIN person GROUP BY bib, event_year_id, segment) b "+
 						"ON b.mx_bib=p.bib AND b.mx_event_year_id=p.event_year_id "+
 						"AND b.mx_segment=r.segment AND b.mx_seconds=r.seconds "+
-						"WHERE event_year_id=? AND distance=? ORDER BY seconds ASC LIMIT ? OFFSET ?;",
+						"WHERE event_year_id=? AND distance=? "+resultOrder+" LIMIT ? OFFSET ?;",
 					eventYearID,
 					distance,
 					limit,
@@ -152,7 +156,7 @@ func (s *SQLite) getResultsInternal(eventYearID int64, bib *string, rtype Result
 						"FROM result NATURAL JOIN person GROUP BY bib, event_year_id, segment) b "+
 						"ON b.mx_bib=p.bib AND b.mx_event_year_id=p.event_year_id "+
 						"AND b.mx_segment=r.segment AND b.mx_seconds=r.seconds "+
-						"WHERE event_year_id=? AND distance=? ORDER BY seconds ASC;",
+						"WHERE event_year_id=? AND distance=? "+resultOrder+";",
 					eventYearID,
 					distance,
 				)
@@ -166,7 +170,7 @@ func (s *SQLite) getResultsInternal(eventYearID int64, bib *string, rtype Result
 					"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 					"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
 					"division_ranking, distance_type FROM result NATURAL JOIN person "+
-					"WHERE event_year_id=? ORDER BY seconds ASC LIMIT ? OFFSET ?;",
+					"WHERE event_year_id=? "+resultOrder+" LIMIT ? OFFSET ?;",
 				eventYearID,
 				limit,
 				page*limit,
@@ -178,7 +182,7 @@ func (s *SQLite) getResultsInternal(eventYearID int64, bib *string, rtype Result
 					"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 					"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
 					"division_ranking, distance_type FROM result NATURAL JOIN person "+
-					"WHERE event_year_id=? ORDER BY seconds ASC;",
+					"WHERE event_year_id=? "+resultOrder+";",
 				eventYearID,
 			)
 		}
@@ -190,7 +194,7 @@ func (s *SQLite) getResultsInternal(eventYearID int64, bib *string, rtype Result
 					"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 					"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
 					"division_ranking, distance_type FROM result NATURAL JOIN person "+
-					"WHERE finish=TRUE AND event_year_id=? ORDER BY seconds ASC LIMIT ? OFFSET ?;",
+					"WHERE finish=TRUE AND event_year_id=? "+resultOrder+" LIMIT ? OFFSET ?;",
 				eventYearID,
 				limit,
 				page*limit,
@@ -202,7 +206,7 @@ func (s *SQLite) getResultsInternal(eventYearID int64, bib *string, rtype Result
 					"chip_seconds, chip_milliseconds, segment, location, occurence, ranking, age_ranking, "+
 					"gender_ranking, finish, result_type, anonymous, alternate_id, local_time, division, "+
 					"division_ranking, distance_type FROM result NATURAL JOIN person "+
-					"WHERE finish=TRUE AND event_year_id=? ORDER BY seconds ASC;",
+					"WHERE finish=TRUE AND event_year_id=? "+resultOrder+";",
 				eventYearID,
 			)
 		}
@@ -218,7 +222,7 @@ func (s *SQLite) getResultsInternal(eventYearID int64, bib *string, rtype Result
 					"FROM result NATURAL JOIN person GROUP BY bib, event_year_id, segment) b "+
 					"ON b.mx_bib=p.bib AND b.mx_event_year_id=p.event_year_id "+
 					"AND b.mx_segment=r.segment AND b.mx_seconds=r.seconds "+
-					"WHERE event_year_id=? ORDER BY seconds ASC LIMIT ? OFFSET ?;",
+					"WHERE event_year_id=? "+resultOrder+" LIMIT ? OFFSET ?;",
 				eventYearID,
 				limit,
 				page*limit,
@@ -234,7 +238,7 @@ func (s *SQLite) getResultsInternal(eventYearID int64, bib *string, rtype Result
 					"FROM result NATURAL JOIN person GROUP BY bib, event_year_id, segment) b "+
 					"ON b.mx_bib=p.bib AND b.mx_event_year_id=p.event_year_id "+
 					"AND b.mx_segment=r.segment AND b.mx_seconds=r.seconds "+
-					"WHERE event_year_id=? ORDER BY seconds ASC;",
+					"WHERE event_year_id=? "+resultOrder+";",
 				eventYearID,
 			)
 		}
@@ -481,6 +485,7 @@ func (s *SQLite) AddResults(eventYearID int64, results []types.Result) ([]types.
 			"division"+
 			") VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) "+
 			"ON CONFLICT (event_year_id, alternate_id) DO UPDATE SET "+
+			"bib=$2, "+
 			"first=$3, "+
 			"last=$4, "+
 			"age=$5, "+
@@ -537,11 +542,11 @@ func (s *SQLite) AddResults(eventYearID int64, results []types.Result) ([]types.
 		return nil, fmt.Errorf("unable to prepare statement for result add: %v", err)
 	}
 	defer stmt.Close()
-	// Get person ids from the database.
-	bibMap := make(map[string]int64)
+	// Get person ids from the database. Bibs can change hands or be shared, but a person's alternate id is always theirs.
+	personMap := make(map[string]int64)
 	res, err := tx.QueryContext(
 		ctx,
-		"SELECT person_id, bib FROM person WHERE event_year_id=$1;",
+		"SELECT person_id, alternate_id FROM person WHERE event_year_id=$1;",
 		eventYearID,
 	)
 	if err != nil {
@@ -550,15 +555,15 @@ func (s *SQLite) AddResults(eventYearID int64, results []types.Result) ([]types.
 	defer res.Close()
 	for res.Next() {
 		var id int64
-		var bib string
+		var alternateId string
 		err = res.Scan(
 			&id,
-			&bib,
+			&alternateId,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("error retrieving person ids: %v", err)
 		}
-		bibMap[bib] = id
+		personMap[alternateId] = id
 	}
 	// a read that was cut short looks like it's done
 	if err := res.Err(); err != nil {
@@ -592,10 +597,10 @@ func (s *SQLite) AddResults(eventYearID int64, results []types.Result) ([]types.
 		}
 		// LastInsertId for SQLite returns an autoincremented ID even if nothing was inserted into the database.
 		// Thus, check if we already know the correct person ID for someone before trying to use the insert ID.
-		if bib, ok := bibMap[result.Bib]; ok {
-			id = bib
+		if known, ok := personMap[result.PersonId]; ok {
+			id = known
 		} else if id > 0 {
-			bibMap[result.Bib] = id
+			personMap[result.PersonId] = id
 		}
 		_, err = stmt.ExecContext(
 			ctx,

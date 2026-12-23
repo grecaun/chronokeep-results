@@ -751,3 +751,32 @@ func TestNoDatabaseEvent(t *testing.T) {
 	}
 }
 
+// Saving something without changing it isn't an error.
+func TestUpdateWithoutChanges(t *testing.T) {
+	db, finalize, err := setupTests(t)
+	if err != nil {
+		t.Fatalf("setup error: %v", err)
+	}
+	defer finalize(t)
+	account, err := db.AddAccount(types.Account{Name: "John Smith", Email: "unchanged@test.com", Type: "admin"})
+	if err != nil {
+		t.Fatalf("Error adding account: %v", err)
+	}
+	event, err := db.AddEvent(types.Event{AccountIdentifier: account.Identifier, Name: "Unchanged", Slug: "unchanged", Type: "distance"})
+	if err != nil {
+		t.Fatalf("Error adding event: %v", err)
+	}
+	key, err := db.AddKey(types.Key{AccountIdentifier: account.Identifier, Name: "key", Value: "unchanged-key", Type: "read"})
+	if err != nil {
+		t.Fatalf("Error adding key: %v", err)
+	}
+	if err = db.UpdateEvent(*event); err != nil {
+		t.Errorf("Error updating event: %v", err)
+	}
+	if err = db.UpdateAccount(*account); err != nil {
+		t.Errorf("Error updating account: %v", err)
+	}
+	if err = db.UpdateKey(*key); err != nil {
+		t.Errorf("Error updating key: %v", err)
+	}
+}

@@ -54,8 +54,10 @@ func (m *MySQL) GetDatabase(inCfg *util.Config) (*sql.DB, error) {
 	}
 
 	m.config = inCfg
+	// clientFoundRows counts the rows an update matches. Without it saving something that hasn't changed counts as 0 rows,
+	// which looks like it wasn't found.
 	conString := fmt.Sprintf(
-		"%s:%s@tcp(%s:%d)/%s?parseTime=true",
+		"%s:%s@tcp(%s:%d)/%s?parseTime=true&clientFoundRows=true",
 		m.config.DBUser,
 		m.config.DBPassword,
 		m.config.DBHost,
