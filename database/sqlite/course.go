@@ -130,6 +130,44 @@ func (s *SQLite) ReplaceCourses(eventYearID int64, distances []types.Distance, s
 	return nil
 }
 
+// GetCourse gives the course of one of an event year's distances, or nil if it doesn't have one.
+func (s *SQLite) GetCourse(eventYearID int64, distance string) (*types.Course, error) {
+	db, err := s.GetDB()
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancelfunc := context.WithTimeout(context.Background(), time.Second*5)
+	defer cancelfunc()
+	res, err := db.QueryContext(
+		ctx,
+		"SELECT course_id, distance_name, gpx "+
+			"FROM courses WHERE event_year_id=$1 AND distance_name=$2;",
+		eventYearID,
+		distance,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("error retrieving course: %v", err)
+	}
+	defer res.Close()
+	if res.Next() {
+		var course types.Course
+		err := res.Scan(
+			&course.Identifier,
+			&course.DistanceName,
+			&course.GPX,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("error getting course: %v", err)
+		}
+		return &course, nil
+	}
+	// a read that was cut short looks like there isn't one
+	if err := res.Err(); err != nil {
+		return nil, fmt.Errorf("error reading course: %v", err)
+	}
+	return nil, nil
+}
+
 func (s *SQLite) GetCourses(eventYearID int64) ([]types.Course, error) {
 	db, err := s.GetDB()
 	if err != nil {

@@ -110,6 +110,14 @@ func TestReplaceCourses(t *testing.T) {
 	assert.NoError(t, db.ReplaceCourses(year, courseDistances, courseSegments, courseCourses))
 	assert.NoError(t, db.ReplaceCourses(other, courseDistances, courseSegments, courseCourses))
 	checkCourses(t, db, year, courseDistances, courseSegments, courseCourses)
+	// One distance's course can be found by itself.
+	course, err := db.GetCourse(year, courseCourses[0].DistanceName)
+	if assert.NoError(t, err) && assert.NotNil(t, course) {
+		assert.True(t, courseCourses[0].Equals(*course))
+	}
+	course, err = db.GetCourse(year, "Not A Distance")
+	assert.NoError(t, err)
+	assert.Nil(t, course)
 	// The same ones can be sent again.
 	assert.NoError(t, db.ReplaceCourses(year, courseDistances, courseSegments, courseCourses))
 	checkCourses(t, db, year, courseDistances, courseSegments, courseCourses)

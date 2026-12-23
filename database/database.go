@@ -140,6 +140,8 @@ type Database interface {
 	// Course functions
 	// ReplaceCourses saves an event year's distances, segments, and courses in place of all the ones it has.
 	ReplaceCourses(eventYearID int64, distances []types.Distance, segments []types.Segment, courses []types.Course) error
+	// GetCourse gives the course of one distance, or nil if it doesn't have one.
+	GetCourse(eventYearID int64, distance string) (*types.Course, error)
 	GetCourses(eventYearID int64) ([]types.Course, error)
 	// DeleteCourses removes an event year's distances, segments, and courses.
 	DeleteCourses(eventYearID int64) (int64, error)

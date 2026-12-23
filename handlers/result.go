@@ -382,6 +382,13 @@ func (h Handler) GetBibResults(c *echo.Context) error {
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Fetching Distance", nil)
 	}
+	var course *types.Course
+	if request.Course {
+		course, err = database.GetCourse(mult.EventYear.Identifier, person.Distance)
+		if err != nil {
+			return getAPIError(c, http.StatusInternalServerError, "Error Fetching Course", err)
+		}
+	}
 	return c.JSON(http.StatusOK, types.GetBibResultsResponse{
 		Event:          *mult.Event,
 		EventYear:      *mult.EventYear,
@@ -390,6 +397,7 @@ func (h Handler) GetBibResults(c *echo.Context) error {
 		SingleDistance: mult.DistanceCount != nil && *mult.DistanceCount == 1,
 		Segments:       segments,
 		Distance:       distance,
+		Course:         course,
 	})
 }
 

@@ -60,6 +60,8 @@ type GetBibResultsResponse struct {
 	SingleDistance bool      `json:"single_distance"`
 	Segments       []Segment `json:"segments"`
 	Distance       *Distance `json:"distance"`
+	// Course is the route of the person's distance. It's only sent when it's asked for.
+	Course *Course `json:"course,omitempty"`
 }
 
 /*
@@ -94,5 +96,7 @@ type GetBibResultsRequest struct {
 	Bib  string `json:"bib"`
 	Slug string `json:"slug"`
 	Year string `json:"year"`
+	// Course asks for the distance's course too. They're big, so it's only needed the first time.
+	Course bool `json:"course"`
 }
 

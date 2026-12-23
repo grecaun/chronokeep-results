@@ -148,6 +148,40 @@ func TestCourses(t *testing.T) {
 	check(0, 0, 0)
 }
 
+// The person page only gets the course when it asks for it, since live updates don't need it again.
+func TestBibResultsCourse(t *testing.T) {
+	variables, finalize := setupTests(t)
+	defer finalize(t)
+	e := echo.New()
+	h := Handler{}
+	h.Setup()
+	h.Bind(e.Group(""))
+	year := variables.eventYears["event1"]["2021"]
+	find := types.GetBibResultsRequest{Slug: variables.events["event1"].Slug, Year: year.Year, Bib: variables.results["event1"]["2021"][0].Bib}
+	get := func() types.GetBibResultsResponse {
+		t.Helper()
+		var output types.GetBibResultsResponse
+		response := callCourses(t, e, http.MethodPost, "/results/bib", "Bearer "+variables.knownValues["read"], echo.MIMEApplicationJSON, find)
+		assert.Equal(t, http.StatusOK, response.Code)
+		assert.NoError(t, unmarshal(response, &output))
+		assert.NotNil(t, output.Person)
+		return output
+	}
+	find.Course = true
+	person := get()
+	assert.Nil(t, person.Course)
+	assert.NoError(t, database.ReplaceCourses(year.Identifier, nil, nil, []types.Course{
+		{DistanceName: person.Person.Distance, GPX: "<gpx/>"},
+		{DistanceName: "Another Distance", GPX: "<gpx>other</gpx>"},
+	}))
+	if course := get().Course; assert.NotNil(t, course) {
+		assert.Equal(t, person.Person.Distance, course.DistanceName)
+		assert.Equal(t, "<gpx/>", course.GPX)
+	}
+	find.Course = false
+	assert.Nil(t, get().Course)
+}
+
 func unmarshal(response *httptest.ResponseRecorder, output any) error {
 	return json.Unmarshal(response.Body.Bytes(), output)
 }
