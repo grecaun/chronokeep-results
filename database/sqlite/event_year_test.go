@@ -603,3 +603,41 @@ func TestNoDatabaseEventYear(t *testing.T) {
 	}
 }
 
+func TestUnreadableEventYear(t *testing.T) {
+	db, finalize, err := setupTests(t)
+	if err != nil {
+		t.Fatalf("Error setting up test. %v", err)
+	}
+	defer finalize(t)
+	setupEventYearTests()
+	account, _ := db.AddAccount(accounts[0])
+	event, _ := db.AddEvent(types.Event{
+		AccountIdentifier: account.Identifier,
+		Name:              "Event 1",
+		Slug:              "event1",
+	})
+	_, err = db.AddEventYear(types.EventYear{
+		EventIdentifier: event.Identifier,
+		Year:            "2021",
+		DateTime:        time.Date(2021, 10, 06, 9, 1, 15, 0, time.Local),
+		DaysAllowed:     1,
+		RankingType:     "chip",
+	})
+	if err != nil {
+		t.Fatalf("Error adding event year. %v", err)
+	}
+	raw, err := db.GetDB()
+	if err != nil {
+		t.Fatalf("Error getting database. %v", err)
+	}
+	if _, err = raw.Exec("UPDATE event_year SET days_allowed='unknown';"); err != nil {
+		t.Fatalf("Error changing event year. %v", err)
+	}
+	// a year that can't be read isn't the same as there not being any
+	if years, err := db.GetEventYears("event1"); err == nil {
+		t.Errorf("Expected an error getting an event's years, got %v.", years)
+	}
+	if years, err := db.GetAllEventYears(); err == nil {
+		t.Errorf("Expected an error getting every year, got %v.", years)
+	}
+}

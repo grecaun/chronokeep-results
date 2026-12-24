@@ -135,7 +135,7 @@ func (p *Postgres) GetEventYears(event_slug string) ([]types.EventYear, error) {
 			&year.RankingType,
 		)
 		if err != nil {
-			return nil, nil
+			return nil, fmt.Errorf("error getting event year: %v", err)
 		}
 		outEventYears = append(outEventYears, year)
 	}
@@ -174,7 +174,7 @@ func (p *Postgres) GetAllEventYears() ([]types.EventYear, error) {
 			&year.RankingType,
 		)
 		if err != nil {
-			return nil, nil
+			return nil, fmt.Errorf("error getting event year: %v", err)
 		}
 		outEventYears = append(outEventYears, year)
 	}
