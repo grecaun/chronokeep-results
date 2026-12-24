@@ -22,15 +22,15 @@ package types
 	Responses
 */
 
-type GetDistancesResponse struct {
-	Distances []Distance `json:"distances"`
+type GetSegmentsResponse struct {
+	Segments []Segment `json:"segments"`
 }
 
-type GetDistanceResponse struct {
-	Distance *Distance `json:"distance"`
+type AddSegmentsResponse struct {
+	Segments []Segment `json:"segments"`
 }
 
-type DeleteDistancesResponse struct {
+type DeleteSegmentsResponse struct {
 	Count int64 `json:"count"`
 }
 
@@ -38,19 +38,18 @@ type DeleteDistancesResponse struct {
 	Requests
 */
 
-type GetDistancesRequest struct {
-	Slug     string  `json:"slug"`
-	Year     *string `json:"year"`
-	Distance *string `json:"distance"`
+type GetSegmentsRequest struct {
+	Slug string  `json:"slug"`
+	Year *string `json:"year"`
 }
 
-type AddDistancesRequest struct {
-	Slug      string     `json:"slug"`
-	Year      string     `json:"year"`
-	Distances []Distance `json:"distances"`
+type AddSegmentsRequest struct {
+	Slug     string    `json:"slug"`
+	Year     string    `json:"year"`
+	Segments []Segment `json:"segments"`
 }
 
-type DeleteDistancesRequest struct {
+type DeleteSegmentsRequest struct {
 	Slug string `json:"slug"`
 	Year string `json:"year"`
 }
