@@ -31,15 +31,7 @@ var (
 )
 
 func setupSegmentTests() {
-	if len(accounts) < 1 {
-		accounts = []types.Account{
-			{
-				Name:     "John Smith",
-				Email:    "j@test.com",
-				Type:     "admin",
-			},
-		}
-	}
+	setupAccountTests()
 	segments = []types.Segment{
 		{
 			Location:      "Finish",

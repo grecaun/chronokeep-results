@@ -31,15 +31,7 @@ var (
 )
 
 func setupDistanceTests() {
-	if len(accounts) < 1 {
-		accounts = []types.Account{
-			{
-				Name:     "John Smith",
-				Email:    "j@test.com",
-				Type:     "admin",
-			},
-		}
-	}
+	setupAccountTests()
 	distances = []types.Distance{
 		{
 			Name:          "Marathon",

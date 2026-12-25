@@ -26,20 +26,7 @@ import (
 )
 
 func setupKeyTests() {
-	if len(accounts) < 1 {
-		accounts = []types.Account{
-			{
-				Name:     "John Smith",
-				Email:    "j@test.com",
-				Type:     "admin",
-			},
-			{
-				Name:     "Rose MacDonald",
-				Email:    "rose2004@test.com",
-				Type:     "paid",
-			},
-		}
-	}
+	setupAccountTests()
 }
 
 func TestAddKey(t *testing.T) {

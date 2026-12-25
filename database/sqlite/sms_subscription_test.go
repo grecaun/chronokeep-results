@@ -27,15 +27,7 @@ import (
 )
 
 func setupSmsTests() []types.SmsSubscription {
-	if len(accounts) < 1 {
-		accounts = []types.Account{
-			{
-				Name:     "John Smith",
-				Email:    "j@test.com",
-				Type:     "admin",
-			},
-		}
-	}
+	setupAccountTests()
 	return []types.SmsSubscription{
 		{
 			Bib:   "1001",

@@ -33,15 +33,7 @@ var (
 )
 
 func setupResultTests() {
-	if len(accounts) < 1 {
-		accounts = []types.Account{
-			{
-				Name:     "John Smith",
-				Email:    "j@test.com",
-				Type:     "admin",
-			},
-		}
-	}
+	setupAccountTests()
 	results = []types.Result{
 		{
 			PersonId:        "100",
