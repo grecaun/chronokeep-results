@@ -3,14 +3,9 @@ package handlers
 import (
 	"chronokeep/results/auth"
 	"chronokeep/results/types"
-	"crypto/hmac"
-	"crypto/sha1"
-	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
-	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -18,7 +13,6 @@ import (
 
 	"github.com/labstack/echo/v5"
 	"github.com/stretchr/testify/assert"
-	"github.com/twilio/twilio-go/client"
 )
 
 func intPtr(i int) *int       { return &i }
@@ -65,37 +59,6 @@ func TestMostRecentYear(t *testing.T) {
 	assert.Same(t, &years[0], mostRecentYear(years, now))
 }
 
-func TestNormalizePhone(t *testing.T) {
-	valid := map[string]string{
-		"5551234567":        "5551234567",
-		"555-123-4567":      "5551234567",
-		"(555) 123-4567":    "5551234567",
-		"555.123.4567":      "5551234567",
-		"+1 (555) 123-4567": "5551234567",
-		"15551234567":       "5551234567",
-	}
-	for in, want := range valid {
-		got, ok := normalizePhone(in)
-		assert.True(t, ok, in)
-		assert.Equal(t, want, got, in)
-	}
-	for _, in := range []string{"", "555123456", "555123456789", "25551234567", "abcdefghij", "555-123-456a", "555_123_4567"} {
-		_, ok := normalizePhone(in)
-		assert.False(t, ok, in)
-	}
-}
-
-func TestMessageWords(t *testing.T) {
-	words := messageWords("please STOP, now!")
-	assert.True(t, words["please"])
-	assert.True(t, words["STOP"])
-	assert.True(t, words["now"])
-	assert.False(t, words["stop"], "callers are expected to lower case first")
-	words = messageWords("send me my results")
-	assert.False(t, words["end"])
-	assert.Empty(t, messageWords(""))
-}
-
 func jsonRequest(t *testing.T, method, path string, body any, auth string) (*http.Request, *httptest.ResponseRecorder) {
 	b, err := json.Marshal(body)
 	if err != nil {
@@ -118,180 +81,6 @@ func loginToken(t *testing.T, account types.Account) string {
 		t.Fatalf("Error updating test tokens: %v", err)
 	}
 	return *token
-}
-
-func twilioSignature(token, webhook string, params url.Values) string {
-	keys := make([]string, 0, len(params))
-	for k := range params {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	var sb strings.Builder
-	sb.WriteString(webhook)
-	for _, k := range keys {
-		sb.WriteString(k)
-		sb.WriteString(params.Get(k))
-	}
-	mac := hmac.New(sha1.New, []byte(token))
-	mac.Write([]byte(sb.String()))
-	return base64.StdEncoding.EncodeToString(mac.Sum(nil))
-}
-
-func TestTwilioEdgeCases(t *testing.T) {
-	_, finalize := setupTests(t)
-	defer finalize(t)
-	e := echo.New()
-	h := Handler{}
-	const authToken = "test-twilio-token"
-	const webhook = "https://example.com/twilio"
-	config.TwilioAuthToken = authToken
-	config.TwilioResponseWebhookURL = webhook
-	twilioRequestValidator = client.NewRequestValidator(authToken)
-
-	send := func(params url.Values, signature string) *httptest.ResponseRecorder {
-		request := httptest.NewRequest(http.MethodPost, "/twilio", strings.NewReader(params.Encode()))
-		request.Header.Set(echo.HeaderContentType, echo.MIMEApplicationForm)
-		if signature != "" {
-			request.Header.Set("X-Twilio-Signature", signature)
-		}
-		response := httptest.NewRecorder()
-		c := e.NewContext(request, response)
-		assert.NotPanics(t, func() {
-			assert.NoError(t, h.Twilio(c))
-		})
-		return response
-	}
-	signed := func(from, body string) *httptest.ResponseRecorder {
-		params := url.Values{"From": {from}, "Body": {body}}
-		return send(params, twilioSignature(authToken, webhook, params))
-	}
-	isBlocked := func(phone string) bool {
-		phones, err := database.GetBlockedPhones()
-		assert.NoError(t, err)
-		for _, p := range phones {
-			if p == phone {
-				return true
-			}
-		}
-		return false
-	}
-
-	// Missing fields used to panic with an index out of range.
-	t.Log("Testing malformed twilio requests.")
-	assert.Equal(t, http.StatusBadRequest, send(url.Values{}, "").Code)
-	assert.Equal(t, http.StatusBadRequest, send(url.Values{"From": {"+15550001111"}, "Body": {"hi"}}, "").Code)
-	params := url.Values{"Body": {"hi"}}
-	assert.Equal(t, http.StatusBadRequest, send(params, twilioSignature(authToken, webhook, params)).Code)
-	// Bad signature.
-	assert.Equal(t, http.StatusUnauthorized, send(url.Values{"From": {"+15550001111"}, "Body": {"stop"}}, "bad").Code)
-	assert.False(t, isBlocked("+15550001111"))
-
-	// A message without a body (e.g. MMS) is fine.
-	assert.Equal(t, http.StatusOK, signed("+15550001111", "").Code)
-
-	// Words that merely contain a keyword must not unsubscribe ("send" contains "end").
-	t.Log("Testing keyword substrings.")
-	for _, msg := range []string{"send me my results", "weekend race?", "is the race starting?", "Quitting time"} {
-		resp := signed("+15550001111", msg)
-		assert.Equal(t, http.StatusOK, resp.Code, msg)
-		assert.Empty(t, resp.Body.String(), msg)
-		assert.False(t, isBlocked("+15550001111"), msg)
-	}
-
-	t.Log("Testing exact stop keyword.")
-	resp := signed("+15550001111", " STOP ")
-	assert.Equal(t, http.StatusOK, resp.Code)
-	assert.Empty(t, resp.Body.String(), "twilio handles the reply for exact keywords")
-	assert.True(t, isBlocked("+15550001111"))
-	// Blocked numbers get no help response.
-	resp = signed("+15550001111", "help")
-	assert.Equal(t, http.StatusOK, resp.Code)
-	assert.Empty(t, resp.Body.String())
-
-	t.Log("Testing start keyword in a sentence.")
-	resp = signed("+15550001111", "Please start again")
-	assert.Equal(t, http.StatusOK, resp.Code)
-	assert.Contains(t, resp.Body.String(), "re-subscribed")
-	assert.False(t, isBlocked("+15550001111"))
-
-	t.Log("Testing stop keyword in a sentence.")
-	resp = signed("+15550002222", "please stop texting me")
-	assert.Equal(t, http.StatusOK, resp.Code)
-	assert.Contains(t, resp.Body.String(), "unsubscribed")
-	assert.True(t, isBlocked("+15550002222"))
-
-	t.Log("Testing help.")
-	resp = signed("+15550003333", "HELP!")
-	assert.Equal(t, http.StatusOK, resp.Code)
-	assert.Contains(t, resp.Body.String(), "Reply STOP")
-	resp = signed("+15550003333", "helpful info")
-	assert.Equal(t, http.StatusOK, resp.Code)
-	assert.Empty(t, resp.Body.String())
-}
-
-func TestSmsSubscriptionPhoneFormats(t *testing.T) {
-	variables, finalize := setupTests(t)
-	defer finalize(t)
-	turnOnTextSignUp(t)
-	e := echo.New()
-	h := Handler{}
-	h.Setup()
-	slug := variables.events["event3"].Slug
-	eventYear := variables.eventYears["event3"][time.Now().Format("2006")]
-	year := eventYear.Year
-	auth := variables.knownValues["delete2"]
-	subscribed := func(phone string) bool {
-		subs, err := database.GetSubscribedPhones(eventYear.Identifier)
-		assert.NoError(t, err)
-		for _, s := range subs {
-			if s.Phone == phone {
-				return true
-			}
-		}
-		return false
-	}
-
-	// Formatted numbers are stored normalized so they can later be removed.
-	for _, phone := range []string{"(555) 123-9876", "+1 555.123.9876", "555 123 9876"} {
-		request, response := jsonRequest(t, http.MethodPost, "/sms/add", types.AddSmsSubscriptionRequest{
-			Slug: slug, Year: &year, Bib: strPtr("1"), Phone: phone,
-		}, auth)
-		if assert.NoError(t, h.AddSmsSubscription(e.NewContext(request, response))) {
-			assert.Equal(t, http.StatusOK, response.Code, phone)
-		}
-		assert.True(t, subscribed("5551239876"), phone)
-		assert.False(t, subscribed(phone), phone)
-		request, response = jsonRequest(t, http.MethodPost, "/sms/remove", types.RemoveSmsSubscriptionRequest{
-			Slug: slug, Year: &year, Phone: phone,
-		}, auth)
-		if assert.NoError(t, h.RemoveSmsSubscription(e.NewContext(request, response))) {
-			assert.Equal(t, http.StatusOK, response.Code, phone)
-		}
-		assert.False(t, subscribed("5551239876"), phone)
-	}
-
-	for _, phone := range []string{"abcdefghij", "555-123-98a6", "555123", "25551239876"} {
-		request, response := jsonRequest(t, http.MethodPost, "/sms/add", types.AddSmsSubscriptionRequest{
-			Slug: slug, Year: &year, Bib: strPtr("1"), Phone: phone,
-		}, auth)
-		if assert.NoError(t, h.AddSmsSubscription(e.NewContext(request, response))) {
-			assert.Equal(t, http.StatusBadRequest, response.Code, phone)
-		}
-		request, response = jsonRequest(t, http.MethodPost, "/sms/remove", types.RemoveSmsSubscriptionRequest{
-			Slug: slug, Year: &year, Phone: phone,
-		}, auth)
-		if assert.NoError(t, h.RemoveSmsSubscription(e.NewContext(request, response))) {
-			assert.Equal(t, http.StatusBadRequest, response.Code, phone)
-		}
-	}
-
-	// Bib set but empty, first/last missing.
-	request, response := jsonRequest(t, http.MethodPost, "/sms/add", types.AddSmsSubscriptionRequest{
-		Slug: slug, Year: &year, Bib: strPtr(""), Phone: "5551239876",
-	}, auth)
-	if assert.NoError(t, h.AddSmsSubscription(e.NewContext(request, response))) {
-		assert.Equal(t, http.StatusBadRequest, response.Code)
-	}
 }
 
 func TestNegativePagination(t *testing.T) {
@@ -490,11 +279,16 @@ func TestBindRegistersAllRoutes(t *testing.T) {
 	for _, want := range []string{
 		"POST /r/participants/update",
 		"POST /r/participants/update-many",
-		"POST /twilio",
-		"POST /sms/add",
+		"POST /blocked/emails/add",
+		"POST /blocked/emails/unblock",
 		"DELETE /participants/delete",
 	} {
 		assert.True(t, paths[want], want)
+	}
+	for path := range paths {
+		for _, removed := range []string{"/sms", "/twilio", "/blocked/phones", "/blocked/emails/get"} {
+			assert.NotContains(t, path, removed)
+		}
 	}
 }
 

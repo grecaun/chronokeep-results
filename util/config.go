@@ -93,9 +93,6 @@ func GetConfig() (*Config, error) {
 		return nil, errors.New("INTERNAL_KEY not set or under 20 characters")
 	}
 
-	twilio_auth_token := os.Getenv("TWILIO_AUTH_TOKEN")
-	twilio_response_webhook_url := os.Getenv("TWILIO_RESPONSE_WEBHOOK_URL")
-
 	domain := os.Getenv("DOMAIN")
 
 	// IPs or CIDRs, separated by commas, that are never banned for probing (see handlers.ProbeBanner)
@@ -107,45 +104,41 @@ func GetConfig() (*Config, error) {
 	}
 
 	return &Config{
-		DBName:                   dbName,
-		DBHost:                   dbHost,
-		DBPort:                   dbPort,
-		DBUser:                   dbUser,
-		DBPassword:               dbPassword,
-		DBDriver:                 dbDriver,
-		RecordInterval:           recordInterval,
-		Port:                     port,
-		Development:              development,
-		AutoTLS:                  autotls,
-		SecretKey:                secret_key,
-		AccountsURL:              accounts_url,
-		InternalKey:              internal_key,
-		Domain:                   domain,
-		TwilioAuthToken:          twilio_auth_token,
-		TwilioResponseWebhookURL: twilio_response_webhook_url,
-		BanAllowlist:             banAllowlist,
+		DBName:         dbName,
+		DBHost:         dbHost,
+		DBPort:         dbPort,
+		DBUser:         dbUser,
+		DBPassword:     dbPassword,
+		DBDriver:       dbDriver,
+		RecordInterval: recordInterval,
+		Port:           port,
+		Development:    development,
+		AutoTLS:        autotls,
+		SecretKey:      secret_key,
+		AccountsURL:    accounts_url,
+		InternalKey:    internal_key,
+		Domain:         domain,
+		BanAllowlist:   banAllowlist,
 	}, nil
 }
 
 // Config is the struct that holds all of the config values for connecting to a database
 type Config struct {
-	DBName                   string
-	DBHost                   string
-	DBPort                   int
-	DBUser                   string
-	DBPassword               string
-	DBDriver                 string
-	RecordInterval           int
-	Port                     int
-	Development              bool
-	AutoTLS                  bool
+	DBName         string
+	DBHost         string
+	DBPort         int
+	DBUser         string
+	DBPassword     string
+	DBDriver       string
+	RecordInterval int
+	Port           int
+	Development    bool
+	AutoTLS        bool
 	// SecretKey signs the links for undoing an unsubscribe.
-	SecretKey                string
-	AccountsURL              string
-	InternalKey              string
-	Domain                   string
-	TwilioAuthToken          string
-	TwilioResponseWebhookURL string
-	BanAllowlist             []string
+	SecretKey    string
+	AccountsURL  string
+	InternalKey  string
+	Domain       string
+	BanAllowlist []string
 }
 

@@ -59,18 +59,10 @@ func (h Handler) Bind(group *echo.Group) {
 	group.POST("/bibchips", h.GetBibChips)
 	group.POST("/bibchips/add", h.AddBibChips)
 	group.DELETE("/bibchips/delete", h.DeleteBibChips)
-	// Blocked/banned emails/phone numbers
+	// Blocked/banned emails
 	blockedLimiter := rateLimiter("Too Many Requests")
-	group.POST("/blocked/phones/add", h.AddBannedPhone, blockedLimiter)
-	group.GET("/blocked/phones/get", h.GetBannedPhones)
 	group.POST("/blocked/emails/add", h.AddBannedEmail, blockedLimiter)
-	group.GET("/blocked/emails/get", h.GetBannedEmails)
 	group.POST("/blocked/emails/unblock", h.RemoveBannedEmail, blockedLimiter)
-	// SMS Subscriptions
-	group.POST("/sms", h.GetSmsSubscriptions)
-	group.POST("/sms/add", h.AddSmsSubscription)
-	group.POST("/sms/remove", h.RemoveSmsSubscription)
-	group.POST("/twilio", h.Twilio)
 	// Segments
 	group.POST("/segments", h.GetSegments)
 	group.POST("/segments/add", h.AddSegments)
@@ -117,7 +109,5 @@ func (h Handler) BindRestricted(group *echo.Group) {
 	group.DELETE("/r/participants/delete", h.RDeleteParticipants)
 	group.POST("/r/participants/update", h.RUpdateParticipant)
 	group.POST("/r/participants/update-many", h.RUpdateManyParticipants)
-	// Unblock phone should be restricted to admins only
-	group.POST("/blocked/phones/unblock", h.RemoveBannedPhone)
 }
 

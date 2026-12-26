@@ -28,7 +28,7 @@ const (
 	MaxOpenConnections    = 20
 	MaxIdleConnections    = 20
 	MaxConnectionLifetime = time.Minute * 5
-	CurrentVersion        = 27
+	CurrentVersion        = 28
 	// UpdateTimeout is how long updating to a new version can take. An update can change every result there is.
 	UpdateTimeout = time.Minute * 30
 )
@@ -125,10 +125,6 @@ type Database interface {
 	AddBlockedEmails(emails []string) error
 	GetBlockedEmails() ([]string, error)
 	UnblockEmail(email string) error
-	// Text subscription functions
-	AddSubscribedPhone(eventYearID int64, subscription types.SmsSubscription) error
-	RemoveSubscribedPhone(eventYearID int64, phone string) error
-	GetSubscribedPhones(eventYearID int64) ([]types.SmsSubscription, error)
 	// Segment functions
 	AddSegments(eventYearID int64, segments []types.Segment) ([]types.Segment, error)
 	GetDistanceSegments(eventYearID int64, distance string) ([]types.Segment, error)

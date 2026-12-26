@@ -868,33 +868,6 @@ func setupTests(t *testing.T) (SetupVariables, func(t *testing.T)) {
 			}
 		}
 	}
-	output.sms = []types.SmsSubscription{
-		{
-			Bib:   "1001",
-			First: "",
-			Last:  "",
-			Phone: "1235557890",
-		},
-		{
-			Bib:   "",
-			First: "John",
-			Last:  "Smith",
-			Phone: "1325557890",
-		},
-		{
-			Bib:   "100",
-			First: "",
-			Last:  "",
-			Phone: "1235557890",
-		},
-	}
-	database.AddSubscribedPhone(output.eventYears["event1"]["2020"].Identifier, output.sms[1])
-	database.AddSubscribedPhone(output.eventYears["event1"]["2021"].Identifier, output.sms[1])
-	database.AddSubscribedPhone(output.eventYears["event2"]["2020"].Identifier, output.sms[0])
-	database.AddSubscribedPhone(output.eventYears["event2"]["2020"].Identifier, output.sms[1])
-	database.AddSubscribedPhone(output.eventYears["event2"]["2020"].Identifier, output.sms[2])
-	database.AddSubscribedPhone(output.eventYears["event2"]["2021"].Identifier, output.sms[0])
-	database.AddSubscribedPhone(output.eventYears["event2"]["2021"].Identifier, output.sms[2])
 	segs := []types.Segment{
 		{
 			Location:      "Half Marathon",
@@ -980,7 +953,6 @@ type SetupVariables struct {
 	eventYears    map[string]map[string]types.EventYear
 	results       map[string]map[string][]types.Result
 	knownValues   map[string]string
-	sms           []types.SmsSubscription
 	segments      map[string]map[string][]types.Segment
 	distances     map[string]map[string][]types.Distance
 }

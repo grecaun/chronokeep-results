@@ -1327,3 +1327,37 @@ func TestDeleteEvent(t *testing.T) {
 	}
 }
 
+func TestAddEventWithoutContactEmail(t *testing.T) {
+	variables, finalize := setupTests(t)
+	defer finalize(t)
+	e := echo.New()
+	h := Handler{}
+	h.Setup()
+	request, response := jsonRequest(t, http.MethodPost, "/event/add", types.AddEventRequest{
+		Event: types.Event{Name: "No Contact Event", Slug: "no-contact", Type: "distance"},
+	}, variables.knownValues["write"])
+	if assert.NoError(t, h.AddEvent(e.NewContext(request, response))) && assert.Equal(t, http.StatusOK, response.Code) {
+		var resp types.ModifyEventResponse
+		assert.NoError(t, json.Unmarshal(response.Body.Bytes(), &resp))
+		assert.Equal(t, "", resp.Event.ContactEmail)
+		assert.Equal(t, "no-contact", resp.Event.Slug)
+	}
+	// An invalid email is still rejected.
+	request, response = jsonRequest(t, http.MethodPost, "/event/add", types.AddEventRequest{
+		Event: types.Event{Name: "Bad Contact Event", Slug: "bad-contact", Type: "distance", ContactEmail: "nope"},
+	}, variables.knownValues["write"])
+	if assert.NoError(t, h.AddEvent(e.NewContext(request, response))) {
+		assert.Equal(t, http.StatusBadRequest, response.Code)
+	}
+	// Removing the contact email from an existing event works.
+	token := loginToken(t, variables.accounts[0])
+	request, response = jsonRequest(t, http.MethodPut, "/r/event/update", types.UpdateEventRequest{
+		Event: types.Event{Name: "Event 1", Slug: "event1", Type: "distance"},
+	}, token)
+	if assert.NoError(t, h.RUpdateEvent(e.NewContext(request, response))) && assert.Equal(t, http.StatusOK, response.Code) {
+		var resp types.ModifyEventResponse
+		assert.NoError(t, json.Unmarshal(response.Body.Bytes(), &resp))
+		assert.Equal(t, "", resp.Event.ContactEmail)
+	}
+}
+

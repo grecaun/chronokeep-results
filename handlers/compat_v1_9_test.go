@@ -90,13 +90,6 @@ type v19BibChip struct {
 	Chip string `json:"chip"`
 }
 
-type v19SmsSubscription struct {
-	Bib   string `json:"bib"`
-	First string `json:"first"`
-	Last  string `json:"last"`
-	Phone string `json:"phone"`
-}
-
 type v19GetEventsResponse struct {
 	Events []v19Event `json:"events"`
 }
@@ -135,24 +128,12 @@ type v19GetBibChipsResponse struct {
 	BibChips []v19BibChip `json:"bib_chips"`
 }
 
-type v19GetSmsSubscriptionsResponse struct {
-	Subscriptions []v19SmsSubscription `json:"subscriptions"`
-}
-
 type v19SegmentsResponse struct {
 	Segments []v19Segment `json:"segments"`
 }
 
 type v19GetDistancesResponse struct {
 	Distances []v19Distance `json:"distances"`
-}
-
-type v19BannedPhonesResponse struct {
-	Phones []string `json:"phones"`
-}
-
-type v19BannedEmailsResponse struct {
-	Emails []string `json:"emails"`
 }
 
 // v19Reads checks 1.9.10 could read a response into the given class: everything it reads is there, nothing has the
@@ -335,9 +316,18 @@ func TestV19DesktopStillWorks(t *testing.T) {
 		}
 	}
 
-	v19Reads(t, "sms", send(http.MethodPost, "sms", `{"slug":"v19-race","year":"2026"}`).Body.Bytes(), &v19GetSmsSubscriptionsResponse{})
-	v19Reads(t, "blocked/phones/get", send(http.MethodGet, "blocked/phones/get", "").Body.Bytes(), &v19BannedPhonesResponse{})
-	v19Reads(t, "blocked/emails/get", send(http.MethodGet, "blocked/emails/get", "").Body.Bytes(), &v19BannedEmailsResponse{})
+	// 1.9.10 still asks for text subscriptions and the blocked lists. It logs any answer that isn't a 200 and carries on,
+	// as long as asking doesn't get it banned.
+	for _, route := range []string{"POST /sms", "GET /blocked/phones/get", "POST /blocked/phones/add", "GET /blocked/emails/get"} {
+		method, path, _ := strings.Cut(route, " ")
+		request := httptest.NewRequest(method, path, strings.NewReader(`{"slug":"v19-race","year":"2026"}`))
+		request.Header.Set(echo.HeaderContentType, "application/json; charset=utf-8")
+		request.Header.Set(echo.HeaderAuthorization, "Bearer "+key)
+		response := httptest.NewRecorder()
+		e.ServeHTTP(response, request)
+		assert.Equal(t, http.StatusNotFound, response.Code, route)
+		assert.False(t, IsProbePath(path), route)
+	}
 
 	// Clearing things from the website.
 	v19Reads(t, "results/delete distance", send(http.MethodDelete, "results/delete", `{"slug":"v19-race","year":"2026","distance":"5K"}`).Body.Bytes(), &v19CountResponse{})

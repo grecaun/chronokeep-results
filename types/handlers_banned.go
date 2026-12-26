@@ -22,14 +22,6 @@ package types
 	Responses
 */
 
-type GetBannedPhonesResponse struct {
-	Phones []string `json:"phones"`
-}
-
-type GetBannedEmailsResponse struct {
-	Emails []string `json:"emails"`
-}
-
 // AddBannedEmailResponse has a token that lets the email be unblocked again for a while, so someone
 // who unsubscribed by mistake can undo it.
 type AddBannedEmailResponse struct {
@@ -39,10 +31,6 @@ type AddBannedEmailResponse struct {
 /*
 	Requests
 */
-
-type ModifyBannedPhoneRequest struct {
-	Phone string `json:"phone" validate:"required"`
-}
 
 type ModifyBannedEmailRequest struct {
 	Email string `json:"email" validate:"email,required"`

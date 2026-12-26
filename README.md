@@ -17,17 +17,14 @@ The account routes use an access token from the Chronokeep accounts API instead 
 | Events and years | `/event`, `/event/all`, `/event/my`, `/event-year`, `/event-year/event`, and `add`, `update`, `delete` for each |
 | Participants | `/participants`, `/participants/add`, `/participants/delete` |
 | Courses, distances, segments, bib chips | `/courses`, `/distances`, `/segments`, `/bibchips`, and `add`, `delete` for each |
-| SMS | `/sms`, `/sms/add`, `/sms/remove`, `/twilio`, `/blocked/phones/...`, `/blocked/emails/...` |
+| Unsubscribing | `/blocked/emails/add`, `/blocked/emails/unblock` |
 | Registration | `/r/event`, `/r/event-year`, `/r/participants` and their `add`, `update`, `delete` routes, and `/r/event/years` for every event with all its years |
 | Accounts and keys | `/account`, `/account/all`, `/account/link`, `/account/link/add`, `/account/links`, `/account/unlink`, `/key/...` |
 | Health | `/health` |
 
 Names and phone numbers are only given to write or delete keys, never read keys, since read keys
-are built into public pages like the results website:
-
-- `POST /participants` and `POST /sms` need a write or delete key from the event's own account.
-- `GET /blocked/phones/get` and `GET /blocked/emails/get` need a write or delete key from any
-  account.
+are built into public pages like the results website. `POST /participants` needs a write or delete
+key from the event's own account.
 
 ### Registration bibs
 
@@ -74,7 +71,7 @@ checked in. It can only be turned on: sending someone again without it, through 
 routes or `POST /participants/add` (as Chronokeep desktop does with its own list), leaves them
 checked in, and the registration routes send back that they still are. Added in database version 25.
 
-### Unsubscribing and text alerts
+### Unsubscribing
 
 Anyone can add an email to the blocked list with `POST /blocked/emails/add`, which is how the
 unsubscribe link in emails works. The answer has a `token` that lets that email be taken off the
@@ -87,10 +84,6 @@ or delete key that belongs to an admin. The tokens are signed with
 `SECRET_KEY`. Each IP address can make 10 requests to the add and unblock routes at once, then one
 every 6 seconds; anything more gets a 429. The IP is found the same way as for probe bans
 (see below), so clients behind nginx are counted apart and nobody can fake theirs.
-
-Signing up for text alerts (`/sms/add` and `/sms/remove`) is turned off and answers 503, because
-anyone could sign up a phone number without its owner agreeing. It'll come back once a number has
-to confirm it wants texts first.
 
 ### Live results stream
 
@@ -126,7 +119,6 @@ Settings come from environment variables, or from a `.env` file in the working d
 | `SECRET_KEY` | Yes | Signs the tokens for taking an email off the blocked list. At least 20 characters. |
 | `ACCOUNTS_URL` | Yes | The accounts API's internal address, such as `http://127.0.0.1:8114`. |
 | `INTERNAL_KEY` | Yes | The accounts API's `INTERNAL_KEY`. At least 20 characters. |
-| `TWILIO_AUTH_TOKEN`, `TWILIO_RESPONSE_WEBHOOK_URL` | For SMS | Twilio settings for text message alerts. |
 | `BAN_ALLOWLIST` | | IPs or CIDRs, separated by commas, that are never banned for probing (see below). |
 
 ## Running

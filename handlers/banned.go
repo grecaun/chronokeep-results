@@ -34,35 +34,6 @@ import (
 	"github.com/labstack/echo/v5"
 )
 
-func (h Handler) AddBannedPhone(c *echo.Context) error {
-	if c.Request().Method != http.MethodPost {
-		return getAPIError(c, http.StatusBadRequest, "Invalid Method", nil)
-	}
-	// No need for keys for any of these calls
-	var request types.ModifyBannedPhoneRequest
-	if err := c.Bind(&request); err != nil {
-		return getAPIError(c, http.StatusBadRequest, "Invalid Request Body", err)
-	}
-	phone, ok := canonicalPhone(request.Phone)
-	if !ok {
-		return getAPIError(c, http.StatusBadRequest, "Invalid Phone Field", nil)
-	}
-	err := database.AddBlockedPhone(phone)
-	if err != nil {
-		return getAPIError(c, http.StatusInternalServerError, "Error Adding Phone", err)
-	}
-	return c.NoContent(http.StatusOK)
-}
-
-// requireWriteKey checks that the request has a valid, unexpired write or delete key. The blocked
-// lists are every email address and phone number that has asked not to be contacted, so read keys,
-// which are built into public pages like the results website, can't get them.
-// It returns false after sending the error response.
-func requireWriteKey(c *echo.Context) (bool, error) {
-	_, ok, err := checkWriteKey(c)
-	return ok, err
-}
-
 // requireAdminWriteKey checks that the request has a valid, unexpired write or delete key that belongs
 // to an admin account. Only the person who blocked an email or an admin can take it off the list, so a
 // timer's key can't sign someone back up.
@@ -78,7 +49,8 @@ func requireAdminWriteKey(c *echo.Context) (bool, error) {
 	return true, nil
 }
 
-// checkWriteKey does the checks for requireWriteKey and gives back the key and its account.
+// checkWriteKey checks that the request has a valid, unexpired write or delete key, and gives back the key and
+// its account. It returns false after sending the error response.
 func checkWriteKey(c *echo.Context) (*types.MultiKey, bool, error) {
 	k, err := retrieveKey(c.Request())
 	if err != nil || k == nil {
@@ -101,53 +73,6 @@ func checkWriteKey(c *echo.Context) (*types.MultiKey, bool, error) {
 		return nil, false, getAPIError(c, http.StatusUnauthorized, "Key Not Allowed", errors.New("read key not allowed"))
 	}
 	return mkey, true, nil
-}
-
-func (h Handler) GetBannedPhones(c *echo.Context) error {
-	if c.Request().Method != http.MethodGet {
-		return getAPIError(c, http.StatusBadRequest, "Invalid Method", nil)
-	}
-	if ok, err := requireWriteKey(c); !ok {
-		return err
-	}
-	phones, err := database.GetBlockedPhones()
-	if err != nil {
-		return getAPIError(c, http.StatusInternalServerError, "Error Fetching Blocked Phones", err)
-	}
-	return c.JSON(http.StatusOK, types.GetBannedPhonesResponse{
-		Phones: phones,
-	})
-}
-
-func (h Handler) RemoveBannedPhone(c *echo.Context) error {
-	account, err := verifyToken(c.Request())
-	if err != nil {
-		return getAPIError(c, http.StatusUnauthorized, "Unauthorized Token", err)
-	}
-	if account == nil {
-		return getAPIError(c, http.StatusNotFound, "Account Not Found", nil)
-	}
-	if account.Type != "admin" {
-		return getAPIError(c, http.StatusUnauthorized, "Unauthorized", errors.New("not admin"))
-	}
-	if c.Request().Method != http.MethodPost {
-		return getAPIError(c, http.StatusBadRequest, "Invalid Method", nil)
-	}
-	var request types.ModifyBannedPhoneRequest
-	if err := c.Bind(&request); err != nil {
-		return getAPIError(c, http.StatusBadRequest, "Invalid Request Body", err)
-	}
-	phone, ok := canonicalPhone(request.Phone)
-	if !ok {
-		return getAPIError(c, http.StatusBadRequest, "Invalid Phone Field", nil)
-	}
-	// Remove every format the number may have been stored in.
-	for _, variant := range phoneVariants(phone) {
-		if err = database.UnblockPhone(variant); err != nil {
-			return getAPIError(c, http.StatusInternalServerError, "Error Unblocking Phone", err)
-		}
-	}
-	return c.NoContent(http.StatusOK)
 }
 
 func (h Handler) AddBannedEmail(c *echo.Context) error {
@@ -180,22 +105,6 @@ func (h Handler) AddBannedEmail(c *echo.Context) error {
 	}
 	return c.JSON(http.StatusOK, types.AddBannedEmailResponse{
 		Token: token,
-	})
-}
-
-func (h Handler) GetBannedEmails(c *echo.Context) error {
-	if c.Request().Method != http.MethodGet {
-		return getAPIError(c, http.StatusBadRequest, "Invalid Method", nil)
-	}
-	if ok, err := requireWriteKey(c); !ok {
-		return err
-	}
-	emails, err := database.GetBlockedEmails()
-	if err != nil {
-		return getAPIError(c, http.StatusInternalServerError, "Error Fetching Blocked Emails", err)
-	}
-	return c.JSON(http.StatusOK, types.GetBannedEmailsResponse{
-		Emails: emails,
 	})
 }
 

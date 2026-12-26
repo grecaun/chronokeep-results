@@ -17,9 +17,6 @@ export SECRET_KEY="<random string>"
 # the accounts API's internal address and its INTERNAL_KEY
 export ACCOUNTS_URL="http://127.0.0.1:8114"
 export INTERNAL_KEY="<the accounts API's INTERNAL_KEY>"
-# only for SMS alerts
-export TWILIO_AUTH_TOKEN=""
-export TWILIO_RESPONSE_WEBHOOK_URL=""
 export BAN_ALLOWLIST=""
 
 DIR=/chronokeep/results

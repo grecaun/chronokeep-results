@@ -29,20 +29,17 @@ import (
 
 	"github.com/go-playground/validator/v10"
 	log "github.com/sirupsen/logrus"
-	"github.com/twilio/twilio-go/client"
 )
 
 var (
-	database               db.Database
-	config                 *util.Config
-	twilioRequestValidator client.RequestValidator
+	database db.Database
+	config   *util.Config
 	// accountsAPI checks the access tokens results is sent. Logging in happens in the accounts API.
 	accountsAPI auth.Accounts
 )
 
 func Setup(inCfg *util.Config) error {
 	config = inCfg
-	twilioRequestValidator = client.NewRequestValidator(config.TwilioAuthToken)
 	accountsAPI = auth.NewAccountsAPI(config.AccountsURL, config.InternalKey)
 	switch config.DBDriver {
 	case "mysql":

@@ -120,7 +120,6 @@ func (s *SQLite) dropTables() error {
 		ctx,
 		"DROP TABLE courses;"+
 			"DROP TABLE distances;"+
-			"DROP TABLE sms_subscriptions;"+
 			"DROP TABLE linked_accounts;"+
 			"DROP TABLE segments;"+
 			"DROP TABLE participant;"+
@@ -420,19 +419,6 @@ func (s *SQLite) createTables() error {
 				"CONSTRAINT unique_link UNIQUE (main_account_id, sub_account_id), " +
 				"FOREIGN KEY (main_account_id) REFERENCES account(account_id)," +
 				"FOREIGN KEY (sub_account_id) REFERENCES account(account_id)" +
-				");",
-		},
-		// SMS SUBSCRIPTIONS TABLE
-		{
-			name: "CreateSMSSubscriptionsTable",
-			query: "CREATE TABLE IF NOT EXISTS sms_subscriptions(" +
-				"event_year_id BIGINT NOT NULL, " +
-				"bib VARCHAR(100) NOT NULL, " +
-				"first VARCHAR(100) NOT NULL, " +
-				"last VARCHAR(100) NOT NULL, " +
-				"phone VARCHAR(15) NOT NULL, " +
-				"CONSTRAINT one_subscription UNIQUE (event_year_id, bib, first, last, phone), " +
-				"FOREIGN KEY (event_year_id) REFERENCES event_year(event_year_id)" +
 				");",
 		},
 		// UPDATE ACCOUNT FUNC
@@ -1170,6 +1156,15 @@ func (s *SQLite) updateTables(oldVersion, newVersion int) error {
 				tx.Rollback()
 				return fmt.Errorf("error updating from version %d to %d in query %s: %v", oldVersion, newVersion, step.name, err)
 			}
+		}
+	}
+	if oldVersion < 28 && newVersion >= 28 {
+		log.Info("Updating to database version 28.")
+		// Nobody can sign up for text alerts.
+		_, err := tx.ExecContext(ctx, "DROP TABLE IF EXISTS sms_subscriptions;")
+		if err != nil {
+			tx.Rollback()
+			return fmt.Errorf("error updating from version %d to %d in query %s: %v", oldVersion, newVersion, "DropSMSSubscriptionsTable", err)
 		}
 	}
 	_, err = tx.ExecContext(
