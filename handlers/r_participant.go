@@ -261,6 +261,9 @@ func (h Handler) RAddParticipant(c *echo.Context) error {
 	if len(partToAdd) < 1 {
 		return getAPIError(c, http.StatusBadRequest, "Invalid", nil)
 	}
+	if msg := shortenMobiles(partToAdd); len(msg) > 0 {
+		return getAPIError(c, http.StatusBadRequest, msg, nil)
+	}
 	// create a unique alternate id if none is set, two people with the same name
 	// would otherwise overwrite each other
 	if len(partToAdd[0].AlternateId) < 1 {
@@ -375,6 +378,9 @@ func (h Handler) RUpdateParticipant(c *echo.Context) error {
 	if err := request.Participant.Validate(h.validate); err != nil {
 		return getAPIError(c, http.StatusBadRequest, "Invalid Participant", err)
 	}
+	if !request.Participant.ShortenMobile() {
+		return getAPIError(c, http.StatusBadRequest, "Phone Number Too Long", nil)
+	}
 	// set the updated at field on the participant
 	request.Participant.UpdatedAt = time.Now().UTC().Unix()
 	// mark them if someone else has the bib
@@ -449,6 +455,9 @@ func (h Handler) RUpdateManyParticipants(c *echo.Context) error {
 	}
 	if len(partsToAdd) < 1 {
 		return getAPIError(c, http.StatusBadRequest, "No Valid Participants", nil)
+	}
+	if msg := shortenMobiles(partsToAdd); len(msg) > 0 {
+		return getAPIError(c, http.StatusBadRequest, msg, nil)
 	}
 	// mark anyone given a bib someone else has
 	partsToAdd, _, warnings, err := checkBibs(multi.EventYear.Identifier, partsToAdd, false)
@@ -528,6 +537,9 @@ func (h Handler) RAddManyParticipants(c *echo.Context) error {
 	}
 	if len(partsToAdd) < 1 {
 		return getAPIError(c, http.StatusBadRequest, "Invalid", nil)
+	}
+	if msg := shortenMobiles(partsToAdd); len(msg) > 0 {
+		return getAPIError(c, http.StatusBadRequest, msg, nil)
 	}
 	// mark anyone given a bib someone else has, and save second entries for new bibs
 	partsToAdd, setBibs, warnings, err := checkBibs(multi.EventYear.Identifier, partsToAdd, true)

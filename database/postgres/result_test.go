@@ -1814,3 +1814,51 @@ func TestParticipantPagesWithTheSameName(t *testing.T) {
 		t.Errorf("Found %d people on the pages, expected 30.", len(found))
 	}
 }
+
+// The latest results are each person's own, whoever else has their bib and whatever other years have.
+func TestGetLastResultsWithASharedBib(t *testing.T) {
+	db, finalize, err := setupTests(t)
+	if err != nil {
+		t.Fatalf("setup error: %v", err)
+	}
+	defer finalize(t)
+	setupResultTests()
+	account, _ := db.AddAccount(accounts[0])
+	event, _ := db.AddEvent(types.Event{AccountIdentifier: account.Identifier, Name: "Event 1", Slug: "event1"})
+	result := func(person, distance string, occurrence, seconds int) types.Result {
+		return types.Result{
+			PersonId: person, Bib: "5", First: person, Last: "Runner", Distance: distance, Seconds: seconds,
+			Segment: "Finish", Location: "Finish", Occurence: occurrence, Finish: true,
+		}
+	}
+	years := make([]int64, 0)
+	for _, year := range []struct {
+		name    string
+		results []types.Result
+	}{
+		{"2021", []types.Result{result("one", "5K", 1, 900), result("one", "5K", 2, 1000), result("two", "10K", 1, 2000)}},
+		{"2022", []types.Result{result("one", "5K", 1, 5000)}},
+	} {
+		added, err := db.AddEventYear(types.EventYear{EventIdentifier: event.Identifier, Year: year.name, DateTime: time.Date(2021, 4, 20, 9, 0, 0, 0, time.Local), DaysAllowed: 1, RankingType: "chip"})
+		if err != nil {
+			t.Fatalf("Error adding event year: %v", err)
+		}
+		if _, err := db.AddResults(added.Identifier, year.results); err != nil {
+			t.Fatalf("Error adding results: %v", err)
+		}
+		years = append(years, added.Identifier)
+	}
+	found := func(res []types.Result, err error) []string {
+		assert.NoError(t, err)
+		output := make([]string, 0)
+		for _, r := range res {
+			output = append(output, fmt.Sprintf("%v %v", r.PersonId, r.Seconds))
+		}
+		return output
+	}
+	assert.Equal(t, []string{"one 1000", "two 2000"}, found(db.GetLastResults(years[0], 0, 0)))
+	assert.Equal(t, []string{"two 2000"}, found(db.GetLastResults(years[0], 1, 1)))
+	assert.Equal(t, []string{"one 1000"}, found(db.GetDistanceResults(years[0], "5K", 0, 0)))
+	assert.Equal(t, []string{"two 2000"}, found(db.GetDistanceResults(years[0], "10K", 10, 0)))
+	assert.Equal(t, []string{"one 5000"}, found(db.GetLastResults(years[1], 0, 0)))
+}

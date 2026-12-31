@@ -186,6 +186,44 @@ func TestRequestKeyValidUntil(t *testing.T) {
 	}
 }
 
+func TestRequestKeyReadsADateWithATime(t *testing.T) {
+	want := time.Date(2030, 1, 2, 15, 4, 5, 0, time.Local)
+	for _, s := range []string{"2030/01/02 15:04:05", "2030-01-02 15:04:05", " 2030/01/02 15:04:05 "} {
+		k := RequestKey{ValidUntil: s}
+		if assert.NotNil(t, k.GetValidUntil(), s) && assert.NotNil(t, k.ToKey().ValidUntil, s) {
+			assert.True(t, want.Equal(*k.GetValidUntil()), s)
+			assert.True(t, want.Equal(*k.ToKey().ValidUntil), s)
+		}
+	}
+}
+
+func TestRequestKeyHasInvalidDate(t *testing.T) {
+	for _, s := range []string{"", "  ", "2030/01/02", "2030-01-02T03:04:05Z"} {
+		assert.False(t, RequestKey{ValidUntil: s}.HasInvalidDate(), s)
+	}
+	for _, s := range []string{"Dec 31 2026", "2030/13/45", "never"} {
+		assert.True(t, RequestKey{ValidUntil: s}.HasInvalidDate(), s)
+	}
+}
+
+func TestParticipantShortenMobile(t *testing.T) {
+	for _, test := range []struct {
+		mobile, want string
+		ok           bool
+	}{
+		{"", "", true},
+		// one that fits is left the way it was typed
+		{"(555) 010-0123", "(555) 010-0123", true},
+		{"+1 (555) 010-0123", "+15550100123", true},
+		{"555.010.0123 x12", "5550100123x12", true},
+		{"555-010-0123 / 555-010-0124", "5550100123/5550100124", false},
+	} {
+		p := Participant{Mobile: test.mobile}
+		assert.Equal(t, test.ok, p.ShortenMobile(), test.mobile)
+		assert.Equal(t, test.want, p.Mobile)
+	}
+}
+
 func TestRequestKeyToKeyTrimsHosts(t *testing.T) {
 	k := RequestKey{Name: "n", Value: "v", Type: "write", AllowedHosts: "  a.com,b.com  "}.ToKey()
 	assert.Equal(t, "a.com,b.com", k.AllowedHosts)

@@ -52,6 +52,9 @@ participant, so Chronokeep desktop can see which entries to sort out.
 list is the one that counts. Adding someone who's already there through it updates them but keeps
 their bib, and clears `duplicate_bib`.
 
+Phone numbers can be up to 15 characters. The spaces and punctuation are taken out of longer ones, and
+if one still doesn't fit nobody in the request is saved and the error says whose bib it is.
+
 ### Courses
 
 `POST /courses/add` saves all of an event year's `distances`, `segments` and `courses` (each distance's

@@ -152,6 +152,9 @@ func (h Handler) AddParticipants(c *echo.Context) error {
 	if len(partToAdd) < 1 {
 		return getAPIError(c, http.StatusBadRequest, "No Valid Participants", nil)
 	}
+	if msg := shortenMobiles(partToAdd); len(msg) > 0 {
+		return getAPIError(c, http.StatusBadRequest, msg, nil)
+	}
 	participants, err := database.AddParticipants(multi.EventYear.Identifier, partToAdd)
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Adding Participants", err)

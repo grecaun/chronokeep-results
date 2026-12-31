@@ -20,7 +20,9 @@ package types
 
 import (
 	"fmt"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/go-playground/validator/v10"
 )
@@ -57,6 +59,21 @@ type ResultParticipant struct {
 	AgeGroup string `json:"age_group"`
 	Gender   string `json:"gender"`
 	Distance string `json:"distance"`
+}
+
+// maxMobileLength is the longest phone number the database holds.
+const maxMobileLength = 15
+
+// mobileSeparators are left out of phone numbers that would be too long with them.
+var mobileSeparators = strings.NewReplacer(" ", "", "-", "", ".", "", "(", "", ")", "")
+
+// ShortenMobile Takes the spaces and punctuation out of a phone number that's too long to save.
+// Returns false if it's still too long.
+func (p *Participant) ShortenMobile() bool {
+	if utf8.RuneCountInString(p.Mobile) > maxMobileLength {
+		p.Mobile = mobileSeparators.Replace(p.Mobile)
+	}
+	return utf8.RuneCountInString(p.Mobile) <= maxMobileLength
 }
 
 // Validate Ensures valid data in the struct.

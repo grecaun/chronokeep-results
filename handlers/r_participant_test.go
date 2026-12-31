@@ -3690,3 +3690,58 @@ func TestRAddManyParticipants(t *testing.T) {
 	}
 }
 
+// Every way of saving people shortens long phone numbers, and says whose can't be.
+func TestLongPhoneNumbers(t *testing.T) {
+	variables, finalize := setupTests(t)
+	defer finalize(t)
+	e := echo.New()
+	h := Handler{}
+	h.Setup()
+	event := variables.events["event1"]
+	year, err := database.AddEventYear(types.EventYear{EventIdentifier: event.Identifier, Year: "2023", DateTime: time.Date(2023, 4, 5, 9, 0, 0, 0, time.Local), DaysAllowed: 1, RankingType: "chip"})
+	if err != nil {
+		t.Fatalf("Error adding test event year to database: %v", err)
+	}
+	token, _, err := createTokens(variables.accounts[0].Email)
+	if err != nil {
+		t.Fatalf("Error creating test tokens: %v", err)
+	}
+	if err := setToken(variables.accounts[0], *token); err != nil {
+		t.Fatalf("Error updating test tokens: %v", err)
+	}
+	// the key routes and the registration routes both take whichever of these they need
+	send := func(call echo.HandlerFunc, auth string, mobile string) *httptest.ResponseRecorder {
+		part := types.Participant{AlternateId: "77", Bib: "77", First: "Ann", Last: "Example", Birthdate: "1/1/1990", Distance: "5K", Mobile: mobile}
+		body, err := json.Marshal(map[string]any{"slug": event.Slug, "year": year.Year, "participant": part, "participants": []types.Participant{part}})
+		if err != nil {
+			t.Fatalf("Error encoding request body into json object: %v", err)
+		}
+		request := httptest.NewRequest(http.MethodPost, "/participants", strings.NewReader(string(body)))
+		request.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+		request.Header.Set(echo.HeaderAuthorization, "Bearer "+auth)
+		response := httptest.NewRecorder()
+		assert.NoError(t, call(e.NewContext(request, response)))
+		return response
+	}
+	for _, test := range []struct {
+		name string
+		call echo.HandlerFunc
+		auth string
+	}{
+		{"AddParticipants", h.AddParticipants, variables.knownValues["write"]},
+		{"RAddParticipant", h.RAddParticipant, *token},
+		{"RUpdateParticipant", h.RUpdateParticipant, *token},
+		{"RUpdateManyParticipants", h.RUpdateManyParticipants, *token},
+		{"RAddManyParticipants", h.RAddManyParticipants, *token},
+	} {
+		response := send(test.call, test.auth, "+1 (555) 010-0123")
+		assert.Equal(t, http.StatusOK, response.Code, "%s: %s", test.name, response.Body.String())
+		saved, err := database.GetParticipants(year.Identifier, 0, 0, nil)
+		if assert.NoError(t, err) && assert.Len(t, saved, 1, test.name) {
+			assert.Equal(t, "+15550100123", saved[0].Mobile, test.name)
+		}
+		response = send(test.call, test.auth, "555-010-0123 / 555-010-0124")
+		assert.Equal(t, http.StatusBadRequest, response.Code, test.name)
+		assert.Contains(t, response.Body.String(), "Phone Number Too Long", test.name)
+	}
+}

@@ -197,3 +197,14 @@ func mostRecentYear(years []types.EventYear, now time.Time) *types.EventYear {
 	}
 	return upcoming
 }
+
+// shortenMobiles makes phone numbers short enough to save. If one can't be, it returns a message saying
+// whose, since it would stop everyone sent along with them from being saved.
+func shortenMobiles(parts []types.Participant) string {
+	for i := range parts {
+		if !parts[i].ShortenMobile() {
+			return "Phone Number Too Long For Bib " + parts[i].Bib
+		}
+	}
+	return ""
+}
