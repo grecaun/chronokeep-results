@@ -1182,3 +1182,38 @@ func TestEventYearIgnoresLive(t *testing.T) {
 		assert.NotContains(t, response.Body.String(), `"live"`)
 	}
 }
+
+// A time zone is optional, since older clients don't send one, and updating without one keeps it.
+func TestEventYearTimeZone(t *testing.T) {
+	variables, finalize := setupTests(t)
+	defer finalize(t)
+	e := echo.New()
+	h := Handler{}
+	h.Setup()
+	send := func(handler echo.HandlerFunc, timeZone string) *httptest.ResponseRecorder {
+		body := `{"slug":"` + variables.events["event2"].Slug + `","event_year":{"year":"2022","date_time":"2022/04/05 0:00:00 -04:00","days_allowed":1,"ranking_type":"chip"` + timeZone + `}}`
+		request := httptest.NewRequest(http.MethodPost, "/event-year", strings.NewReader(body))
+		request.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+		request.Header.Set(echo.HeaderAuthorization, "Bearer "+variables.knownValues["delete2"])
+		response := httptest.NewRecorder()
+		assert.NoError(t, handler(e.NewContext(request, response)))
+		return response
+	}
+	for _, unknown := range []string{"Nowhere/Town", "Local", "../../etc/passwd"} {
+		assert.Equal(t, http.StatusBadRequest, send(h.AddEventYear, `,"time_zone":"`+unknown+`"`).Code, unknown)
+	}
+	for _, step := range []struct {
+		handler        echo.HandlerFunc
+		sent, expected string
+	}{
+		{h.AddEventYear, "", ""},
+		{h.UpdateEventYear, `,"time_zone":"America/New_York"`, "America/New_York"},
+		{h.UpdateEventYear, "", "America/New_York"},
+		{h.UpdateEventYear, `,"time_zone":null`, "America/New_York"},
+		{h.UpdateEventYear, `,"time_zone":""`, ""},
+	} {
+		response := send(step.handler, step.sent)
+		assert.Equal(t, http.StatusOK, response.Code)
+		assert.Contains(t, response.Body.String(), `"time_zone":"`+step.expected+`"`)
+	}
+}

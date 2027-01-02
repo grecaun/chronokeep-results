@@ -28,7 +28,7 @@ const (
 	MaxOpenConnections    = 20
 	MaxIdleConnections    = 20
 	MaxConnectionLifetime = time.Minute * 5
-	CurrentVersion        = 28
+	CurrentVersion        = 29
 	// UpdateTimeout is how long updating to a new version can take. An update can change every result there is.
 	UpdateTimeout = time.Minute * 30
 )

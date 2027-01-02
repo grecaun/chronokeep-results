@@ -74,7 +74,7 @@ func (m *MySQL) GetEventYear(event_slug, year string) (*types.EventYear, error) 
 	defer cancelfunc()
 	res, err := db.QueryContext(
 		ctx,
-		"SELECT event_year_id, event_id, year, date_time, days_allowed, ranking_type FROM event_year NATURAL JOIN event WHERE slug=? AND year=? AND year_deleted=FALSE;",
+		"SELECT event_year_id, event_id, year, date_time, days_allowed, ranking_type, time_zone FROM event_year NATURAL JOIN event WHERE slug=? AND year=? AND year_deleted=FALSE;",
 		event_slug,
 		year,
 	)
@@ -91,6 +91,7 @@ func (m *MySQL) GetEventYear(event_slug, year string) (*types.EventYear, error) 
 			&outEventYear.DateTime,
 			&outEventYear.DaysAllowed,
 			&outEventYear.RankingType,
+			&outEventYear.TimeZone,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("error getting event year: %v", err)
@@ -115,7 +116,7 @@ func (m *MySQL) GetEventYears(event_slug string) ([]types.EventYear, error) {
 	defer cancelfunc()
 	res, err := db.QueryContext(
 		ctx,
-		"SELECT event_year_id, event_id, year, date_time, days_allowed, ranking_type FROM event_year NATURAL JOIN event WHERE slug=? AND year_deleted=FALSE;",
+		"SELECT event_year_id, event_id, year, date_time, days_allowed, ranking_type, time_zone FROM event_year NATURAL JOIN event WHERE slug=? AND year_deleted=FALSE;",
 		event_slug,
 	)
 	if err != nil {
@@ -132,6 +133,7 @@ func (m *MySQL) GetEventYears(event_slug string) ([]types.EventYear, error) {
 			&year.DateTime,
 			&year.DaysAllowed,
 			&year.RankingType,
+			&year.TimeZone,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("error getting event year: %v", err)
@@ -155,7 +157,7 @@ func (m *MySQL) GetAllEventYears() ([]types.EventYear, error) {
 	defer cancelfunc()
 	res, err := db.QueryContext(
 		ctx,
-		"SELECT event_year_id, event_id, year, date_time, days_allowed, ranking_type FROM event_year NATURAL JOIN event WHERE year_deleted=FALSE;",
+		"SELECT event_year_id, event_id, year, date_time, days_allowed, ranking_type, time_zone FROM event_year NATURAL JOIN event WHERE year_deleted=FALSE;",
 	)
 	if err != nil {
 		return nil, fmt.Errorf("error retrieving event years: %v", err)
@@ -171,6 +173,7 @@ func (m *MySQL) GetAllEventYears() ([]types.EventYear, error) {
 			&year.DateTime,
 			&year.DaysAllowed,
 			&year.RankingType,
+			&year.TimeZone,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("error getting event year: %v", err)
@@ -213,6 +216,7 @@ func (m *MySQL) oldAddEventYear(year types.EventYear) (*types.EventYear, error) 
 		DateTime:        year.DateTime,
 		DaysAllowed:     year.DaysAllowed,
 		RankingType:     year.RankingType,
+		TimeZone:        year.TimeZone,
 	}, nil
 }
 
@@ -226,12 +230,13 @@ func (m *MySQL) AddEventYear(year types.EventYear) (*types.EventYear, error) {
 	defer cancelfunc()
 	res, err := db.ExecContext(
 		ctx,
-		"INSERT INTO event_year(event_id, year, date_time, days_allowed, ranking_type) VALUES (?, ?, ?, ?, ?);",
+		"INSERT INTO event_year(event_id, year, date_time, days_allowed, ranking_type, time_zone) VALUES (?, ?, ?, ?, ?, ?);",
 		year.EventIdentifier,
 		year.Year,
 		year.DateTime,
 		year.DaysAllowed,
 		year.RankingType,
+		year.TimeZone,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("unable to add event year: %v", err)
@@ -247,6 +252,7 @@ func (m *MySQL) AddEventYear(year types.EventYear) (*types.EventYear, error) {
 		DateTime:        year.DateTime,
 		DaysAllowed:     year.DaysAllowed,
 		RankingType:     year.RankingType,
+		TimeZone:        year.TimeZone,
 	}, nil
 }
 
@@ -280,10 +286,11 @@ func (m *MySQL) UpdateEventYear(year types.EventYear) error {
 	defer cancelfunc()
 	_, err = db.ExecContext(
 		ctx,
-		"UPDATE event_year SET date_time=?, days_allowed=?, ranking_type=? WHERE event_year_id=?",
+		"UPDATE event_year SET date_time=?, days_allowed=?, ranking_type=?, time_zone=? WHERE event_year_id=?",
 		year.DateTime,
 		year.DaysAllowed,
 		year.RankingType,
+		year.TimeZone,
 		year.Identifier,
 	)
 	if err != nil {

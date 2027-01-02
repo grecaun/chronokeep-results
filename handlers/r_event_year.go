@@ -95,6 +95,7 @@ func (h Handler) RGetAllEventYears(c *echo.Context) error {
 					DateTime:    year.DateTime,
 					DaysAllowed: year.DaysAllowed,
 					RankingType: year.RankingType,
+					TimeZone:    year.TimeZone,
 				})
 			}
 		}
@@ -142,6 +143,7 @@ func (h Handler) RAddEventYear(c *echo.Context) error {
 		DateTime:        request.EventYear.GetDateTime(),
 		DaysAllowed:     request.EventYear.DaysAllowed,
 		RankingType:     request.EventYear.RankingType,
+		TimeZone:        request.EventYear.GetTimeZone(""),
 	})
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Adding Event Year (Duplicate Year Likely)", err)
@@ -191,6 +193,7 @@ func (h Handler) RUpdateEventYear(c *echo.Context) error {
 		DateTime:        request.EventYear.GetDateTime(),
 		DaysAllowed:     request.EventYear.DaysAllowed,
 		RankingType:     request.EventYear.RankingType,
+		TimeZone:        request.EventYear.GetTimeZone(mult.EventYear.TimeZone),
 	})
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Updating Event", err)

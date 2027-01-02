@@ -250,6 +250,7 @@ func (s *SQLite) createTables() error {
 				"results_received_at DATETIME DEFAULT NULL, " +
 				"days_allowed INT NOT NULL DEFAULT 1, " +
 				"ranking_type VARCHAR(20) DEFAULT 'gun', " +
+				"time_zone VARCHAR(64) NOT NULL DEFAULT '', " +
 				"year_created_at DATETIME DEFAULT CURRENT_TIMESTAMP, " +
 				"year_updated_at DATETIME DEFAULT CURRENT_TIMESTAMP," +
 				"year_deleted BOOL DEFAULT FALSE, " +
@@ -1165,6 +1166,14 @@ func (s *SQLite) updateTables(oldVersion, newVersion int) error {
 		if err != nil {
 			tx.Rollback()
 			return fmt.Errorf("error updating from version %d to %d in query %s: %v", oldVersion, newVersion, "DropSMSSubscriptionsTable", err)
+		}
+	}
+	if oldVersion < 29 && newVersion >= 29 {
+		log.Info("Updating to database version 29.")
+		_, err := tx.ExecContext(ctx, "ALTER TABLE event_year ADD COLUMN time_zone VARCHAR(64) NOT NULL DEFAULT '';")
+		if err != nil {
+			tx.Rollback()
+			return fmt.Errorf("error updating from version %d to %d in query %s: %v", oldVersion, newVersion, "AddEventYearTimeZone", err)
 		}
 	}
 	_, err = tx.ExecContext(

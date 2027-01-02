@@ -21,6 +21,8 @@ package types
 import (
 	"errors"
 	"time"
+	// So time zones are known on servers that don't have a list of them.
+	_ "time/tzdata"
 
 	"github.com/go-playground/validator/v10"
 )
@@ -34,6 +36,8 @@ type EventYear struct {
 	DateTime        time.Time `json:"date_time"`
 	DaysAllowed     int       `json:"days_allowed"`
 	RankingType     string    `json:"ranking_type"`
+	// The IANA name of the time zone the race is in, such as America/New_York, or blank if it isn't known.
+	TimeZone string `json:"time_zone"`
 }
 
 type EventYearVers1 struct {
@@ -48,6 +52,8 @@ type RequestYear struct {
 	DateTime    string `json:"date_time"`
 	DaysAllowed int    `json:"days_allowed"`
 	RankingType string `json:"ranking_type" validate:"omitempty,oneof=gun chip mixed"`
+	// Nil when it isn't sent, as older clients don't. Updating a year without one keeps what it has.
+	TimeZone *string `json:"time_zone"`
 }
 
 type AllEventYear struct {
@@ -57,6 +63,7 @@ type AllEventYear struct {
 	DateTime    time.Time `json:"date_time"`
 	DaysAllowed int       `json:"days_allowed"`
 	RankingType string    `json:"ranking_type"`
+	TimeZone    string    `json:"time_zone"`
 }
 
 func (e *EventYear) ConvertToVers1() EventYearVers1 {
@@ -70,14 +77,16 @@ func (e *EventYear) Equals(other *EventYear) bool {
 	return e.Year == other.Year &&
 		e.DateTime.Equal(other.DateTime) &&
 		e.DaysAllowed == other.DaysAllowed &&
-		e.RankingType == other.RankingType
+		e.RankingType == other.RankingType &&
+		e.TimeZone == other.TimeZone
 }
 
 func (e *EventYear) EqualsAll(other *AllEventYear) bool {
 	return e.Year == other.Year &&
 		e.DateTime.Equal(other.DateTime) &&
 		e.DaysAllowed == other.DaysAllowed &&
-		e.RankingType == other.RankingType
+		e.RankingType == other.RankingType &&
+		e.TimeZone == other.TimeZone
 }
 
 // Validate Ensures valid data in the structure.
@@ -89,7 +98,7 @@ func (e *EventYear) Validate(validate *validator.Validate) error {
 }
 
 // Validate Ensures valid data in the structure: a year, a date that can be read, days allowed that
-// aren't negative, and a known ranking type, if one's given.
+// aren't negative, and a known ranking type and time zone, if they're given.
 func (e *RequestYear) Validate(validate *validator.Validate) error {
 	if !validYear(e.Year) {
 		return errors.New("invalid year (only numbers and - allowed)")
@@ -99,6 +108,9 @@ func (e *RequestYear) Validate(validate *validator.Validate) error {
 	}
 	if e.DaysAllowed < 0 {
 		return errors.New("days allowed can't be negative")
+	}
+	if !validTimeZone(e.GetTimeZone("")) {
+		return errors.New("unknown time zone")
 	}
 	return validate.Struct(e)
 }
@@ -110,7 +122,22 @@ func (e RequestYear) ToYear() EventYear {
 		DateTime:    e.GetDateTime(),
 		DaysAllowed: e.DaysAllowed,
 		RankingType: e.RankingType,
+		TimeZone:    e.GetTimeZone(""),
 	}
+}
+
+// GetTimeZone Gets the time zone that was sent, or the one given if it wasn't.
+func (e RequestYear) GetTimeZone(current string) string {
+	if e.TimeZone == nil {
+		return current
+	}
+	return *e.TimeZone
+}
+
+// validTimeZone says whether a time zone is blank or one that's known. Go takes Local as the server's own.
+func validTimeZone(name string) bool {
+	_, err := time.LoadLocation(name)
+	return err == nil && name != "Local"
 }
 
 // GetDateTime Gets a time.Time object from the RequestYear. Falls back to the current time

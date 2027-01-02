@@ -276,6 +276,7 @@ func (p *Postgres) createTables() error {
 				"results_received_at TIMESTAMPTZ DEFAULT NULL, " +
 				"days_allowed INT NOT NULL DEFAULT 1, " +
 				"ranking_type VARCHAR(20) DEFAULT 'gun', " +
+				"time_zone VARCHAR(64) NOT NULL DEFAULT '', " +
 				"year_created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP, " +
 				"year_updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP," +
 				"year_deleted BOOL DEFAULT FALSE, " +
@@ -1284,6 +1285,14 @@ func (p *Postgres) updateTables(oldVersion, newVersion int) error {
 		if err != nil {
 			tx.Rollback(ctx)
 			return fmt.Errorf("error updating from version %d to %d in query %s: %v", oldVersion, newVersion, "DropSMSSubscriptionsTable", err)
+		}
+	}
+	if oldVersion < 29 && newVersion >= 29 {
+		log.Info("Updating to database version 29.")
+		_, err := tx.Exec(ctx, "ALTER TABLE event_year ADD COLUMN time_zone VARCHAR(64) NOT NULL DEFAULT '';")
+		if err != nil {
+			tx.Rollback(ctx)
+			return fmt.Errorf("error updating from version %d to %d in query %s: %v", oldVersion, newVersion, "AddEventYearTimeZone", err)
 		}
 	}
 	_, err = tx.Exec(

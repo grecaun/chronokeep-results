@@ -174,6 +174,7 @@ func (h Handler) AddEventYear(c *echo.Context) error {
 		DateTime:        request.EventYear.GetDateTime(),
 		DaysAllowed:     request.EventYear.DaysAllowed,
 		RankingType:     request.EventYear.RankingType,
+		TimeZone:        request.EventYear.GetTimeZone(""),
 	})
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Adding Event Year (Duplicate Year Likely)", err)
@@ -239,6 +240,7 @@ func (h Handler) UpdateEventYear(c *echo.Context) error {
 		DateTime:        request.EventYear.GetDateTime(),
 		DaysAllowed:     request.EventYear.DaysAllowed,
 		RankingType:     request.EventYear.RankingType,
+		TimeZone:        request.EventYear.GetTimeZone(mult.EventYear.TimeZone),
 	})
 	if err != nil {
 		return getAPIError(c, http.StatusInternalServerError, "Error Updating Event", err)
